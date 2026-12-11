@@ -868,6 +868,7 @@
             min-height: 0;
             padding: 18px;
             box-sizing: border-box;
+            background-color: rgba(42, 35, 27, 0.84);
         }
 
         .osrs-tab-panel.active {
@@ -6904,41 +6905,68 @@
                 // BIOMY BOSSOW: piec odrebnych krain Gielinor w jednej panoramie
                 // =========================================================
                 function drawBossBiomes(c, w, h) {
-                    // Centralna panorama pięciu biomów z miękkimi, nakładającymi się poświatami.
-                    const centers=[.22,.36,.50,.64,.78];
-                    const colors=['rgba(54,225,151,.19)','rgba(12,205,151,.16)','rgba(220,43,82,.17)','rgba(80,190,239,.18)','rgba(225,169,91,.18)'];
-                    const darks=['#102b25','#102c28','#2a1721','#142b3b','#30251a'];
-                    const haze=c.createLinearGradient(0,h*.43,0,h);
-                    haze.addColorStop(0,'rgba(7,10,12,0)');
-                    haze.addColorStop(.48,'rgba(8,12,13,.28)');
-                    haze.addColorStop(1,'rgba(5,7,8,.78)');
-                    c.fillStyle=haze;c.fillRect(0,h*.43,w,h*.57);
-                    for(let i=0;i<5;i++){
-                        const x=w*centers[i],r=w*.19;
-                        const g=c.createRadialGradient(x,h*.66,2,x,h*.66,r);
-                        g.addColorStop(0,colors[i]);g.addColorStop(1,'rgba(0,0,0,0)');
-                        c.fillStyle=g;c.fillRect(x-r,h*.66-r,r*2,r*2);
-                        const ground=c.createLinearGradient(0,h*.72,0,h);
-                        ground.addColorStop(0,'rgba(0,0,0,0)');ground.addColorStop(1,darks[i]);
-                        c.fillStyle=ground;c.fillRect(x-w*.105,h*.70,w*.21,h*.30);
-                    }
-                    const x=centers.map(v=>w*v);
-                    // Xeric: kryształowe ściany.
-                    poly(c,[[x[0]-w*.09,h*.69],[x[0]-w*.06,h*.53],[x[0]-w*.025,h*.61],[x[0],h*.46],[x[0]+w*.025,h*.61],[x[0]+w*.07,h*.51],[x[0]+w*.10,h*.69]],'rgba(19,63,49,.62)','#174b3a',1);
-                    for(let i=-1;i<=1;i++)poly(c,[[x[0]+i*w*.045,h*.70],[x[0]+i*w*.045+w*.012,h*.57],[x[0]+i*w*.027,h*.70]],'rgba(70,245,171,.62)','#1c7654',.8);
-                    // Zul-Andra: rozlewiska i toksyczne mangrowce.
-                    poly(c,[[x[1]-w*.11,h*.73],[x[1]-w*.06,h*.67],[x[1]-w*.02,h*.72],[x[1]+w*.025,h*.66],[x[1]+w*.10,h*.73],[x[1]+w*.10,h*.78],[x[1]-w*.11,h*.78]],'rgba(12,67,55,.75)','#155543',1);
-                    for(let i=-2;i<=2;i++){const q=x[1]+i*w*.035;poly(c,[[q,h*.73],[q-w*.008,h*.62],[q+w*.005,h*.67],[q+w*.014,h*.60],[q+w*.012,h*.74]],'rgba(45,115,75,.8)','#153c2b',.7);}
-                    // Theatre of Blood: gotyckie wieże.
-                    for(let i=-1;i<=1;i++){const q=x[2]+i*w*.052,hh=(i===0 ? .19 : .14);poly(c,[[q-w*.018,h*.70],[q-w*.018,h*(.70-hh)],[q,h*(.645-hh)],[q+w*.018,h*(.70-hh)],[q+w*.018,h*.70]],'rgba(56,28,42,.86)','#25131d',1);}
-                    // Ungael: lodowe iglice.
-                    poly(c,[[x[3]-w*.12,h*.72],[x[3]-w*.075,h*.55],[x[3]-w*.025,h*.68],[x[3]+w*.02,h*.48],[x[3]+w*.07,h*.67],[x[3]+w*.12,h*.54],[x[3]+w*.14,h*.73]],'rgba(55,105,133,.62)','#356783',1);
-                    poly(c,[[x[3]-w*.025,h*.68],[x[3]+w*.02,h*.48],[x[3]+w*.035,h*.68]],'rgba(207,244,255,.62)');
-                    // Tombs of Amascut: wydmy i pylony.
-                    poly(c,[[x[4]-w*.12,h*.74],[x[4]-w*.07,h*.60],[x[4]-w*.02,h*.74],[x[4]+w*.025,h*.58],[x[4]+w*.08,h*.74]],'rgba(112,79,43,.75)','#6f512f',1);
-                    for(let i=-1;i<=1;i++){const q=x[4]+i*w*.065;poly(c,[[q-w*.012,h*.74],[q-w*.009,h*.55],[q,h*.52],[q+w*.009,h*.55],[q+w*.012,h*.74]],'rgba(173,132,76,.72)','#73552f',1);}
-                    // Mgła scala kolory, bez ostrych pionowych granic.
-                    for(let i=0;i<4;i++){const q=w*(.29+i*.14),g=c.createRadialGradient(q,h*.69,1,q,h*.69,w*.13);g.addColorStop(0,'rgba(116,142,145,.055)');g.addColorStop(1,'rgba(0,0,0,0)');c.fillStyle=g;c.fillRect(q-w*.13,h*.56,w*.26,h*.26);}
+                    // Centralna panorama: pięć sąsiadujących krain z miękkimi przejściami.
+                    const centers=[.32,.41,.50,.59,.68];
+                    const palettes=[
+                        ['rgba(60,255,170,.25)','#102d25'],
+                        ['rgba(0,225,164,.23)','#0b3028'],
+                        ['rgba(235,42,88,.23)','#2b1520'],
+                        ['rgba(105,207,255,.25)','#142d40'],
+                        ['rgba(244,184,99,.25)','#342719']
+                    ];
+                    const ground=c.createLinearGradient(0,h*.55,0,h);
+                    ground.addColorStop(0,'rgba(8,10,12,0)');
+                    ground.addColorStop(.38,'rgba(8,10,12,.18)');
+                    ground.addColorStop(1,'rgba(5,7,9,.88)');
+                    c.fillStyle=ground;c.fillRect(0,h*.48,w,h*.52);
+                    const glow=(x,y,r,color)=>{
+                        const g=c.createRadialGradient(x,y,1,x,y,r);
+                        g.addColorStop(0,color);g.addColorStop(1,'rgba(0,0,0,0)');
+                        c.fillStyle=g;c.fillRect(x-r,y-r,r*2,r*2);
+                    };
+                    centers.forEach((v,i)=>{
+                        const x=w*v,r=w*.17;
+                        glow(x,h*.70,r,palettes[i][0]);
+                        const g=c.createLinearGradient(0,h*.72,0,h);
+                        g.addColorStop(0,'rgba(0,0,0,0)');g.addColorStop(1,palettes[i][1]);
+                        c.fillStyle=g;c.fillRect(x-r,h*.70,r*2,h*.30);
+                    });
+                    const X=centers.map(v=>w*v);
+                    // 1. CHAMBERS OF XERIC — monumentalna jaskinia, kryształy i zielone żyły energii.
+                    poly(c,[[X[0]-w*.12,h*.70],[X[0]-w*.105,h*.52],[X[0]-w*.075,h*.43],[X[0]-w*.045,h*.55],[X[0],h*.39],[X[0]+w*.04,h*.55],[X[0]+w*.075,h*.45],[X[0]+w*.12,h*.70]],'#17372d','#0a1a15',1.4);
+                    poly(c,[[X[0]-w*.11,h*.69],[X[0]-w*.075,h*.59],[X[0]-w*.045,h*.69]],'#315b48','#10271e',1);
+                    poly(c,[[X[0]+w*.04,h*.69],[X[0]+w*.075,h*.57],[X[0]+w*.105,h*.69]],'#244d3b','#10271e',1);
+                    for(let i=-2;i<=2;i++){const q=X[0]+i*w*.035;poly(c,[[q-w*.012,h*.72],[q,h*(.58-(i%2)*.025)],[q+w*.014,h*.72]],i%2?'#51e9a7':'#9bffd5','#176b4a',.9);}
+                    for(let i=0;i<5;i++){const q=X[0]-w*.10+i*w*.05;poly(c,[[q,h*.56],[q+w*.012,h*.51],[q+w*.024,h*.56]],'rgba(123,255,196,.45)');}
+                    // 2. ZUL-ANDRA — kwaśne rozlewiska, mangrowce, korzenie i trująca mgła.
+                    poly(c,[[X[1]-w*.12,h*.73],[X[1]-w*.07,h*.67],[X[1]-w*.02,h*.72],[X[1]+w*.035,h*.65],[X[1]+w*.12,h*.73],[X[1]+w*.12,h*.80],[X[1]-w*.12,h*.80]],'#164d3d','#09251e',1);
+                    poly(c,[[X[1]-w*.10,h*.77],[X[1]-w*.03,h*.74],[X[1]+w*.04,h*.78],[X[1]+w*.10,h*.75]],'rgba(42,224,158,.42)');
+                    for(let i=-2;i<=2;i++){const q=X[1]+i*w*.036;poly(c,[[q,h*.72],[q-w*.009,h*.58],[q+w*.004,h*.64],[q+w*.015,h*.55],[q+w*.012,h*.74]],'#286d4b','#103321',.9);}
+                    for(let i=0;i<4;i++){const q=X[1]-w*.10+i*w*.065;glow(q,h*(.63+(i%2)*.06),w*.045,'rgba(78,255,180,.12)');}
+                    // 3. THEATRE OF BLOOD — krwawe niebo, gotyckie wieże, okna i czerwony księżyc.
+                    glow(X[2],h*.49,w*.11,'rgba(255,45,79,.16)');
+                    c.fillStyle='rgba(153,20,48,.20)';c.beginPath();c.arc(X[2],h*.48,w*.035,0,Math.PI*2);c.fill();
+                    for(let i=-2;i<=2;i++){const q=X[2]+i*w*.045,hh=i===0?.25:(Math.abs(i)===1?.19:.14);poly(c,[[q-w*.018,h*.71],[q-w*.018,h*(.71-hh)],[q,h*(.71-hh-.055)],[q+w*.018,h*(.71-hh)],[q+w*.018,h*.71]],i%2?'#43202f':'#301724','#160a12',1.2);}
+                    for(let i=-3;i<=3;i++){const q=X[2]+i*w*.026;poly(c,[[q-w*.006,h*.60],[q+w*.006,h*.60],[q+w*.006,h*.66],[q-w*.006,h*.66]],'rgba(255,71,112,.78)');}
+                    poly(c,[[X[2]-w*.13,h*.72],[X[2]-w*.08,h*.68],[X[2],h*.71],[X[2]+w*.08,h*.67],[X[2]+w*.13,h*.72]],'#21121b','#0e080d',1);
+                    // 4. UNGAEL — lodowe urwiska, błękitne szczeliny i skute lodem wybrzeże.
+                    poly(c,[[X[3]-w*.14,h*.73],[X[3]-w*.10,h*.56],[X[3]-w*.065,h*.65],[X[3]-w*.015,h*.44],[X[3]+w*.025,h*.62],[X[3]+w*.075,h*.51],[X[3]+w*.13,h*.73]],'#315a75','#102536',1.3);
+                    poly(c,[[X[3]-w*.015,h*.44],[X[3]+w*.025,h*.62],[X[3]+w*.045,h*.56]],'#d8f6ff','#5688a4',.8);
+                    poly(c,[[X[3]-w*.10,h*.56],[X[3]-w*.065,h*.65],[X[3]-w*.045,h*.61]],'#a8e8f7','#5688a4',.8);
+                    poly(c,[[X[3]-w*.13,h*.76],[X[3]-w*.04,h*.73],[X[3]+w*.04,h*.77],[X[3]+w*.13,h*.73],[X[3]+w*.13,h*.81],[X[3]-w*.13,h*.81]],'rgba(107,185,219,.48)');
+                    for(let i=0;i<6;i++){const q=X[3]-w*.11+i*w*.044;poly(c,[[q,h*.77],[q+w*.012,h*.73],[q+w*.025,h*.77]],'rgba(205,243,255,.65)');}
+                    // 5. TOMBS OF AMASCUT — złote wydmy, obeliski i monumentalna świątynia.
+                    poly(c,[[X[4]-w*.14,h*.75],[X[4]-w*.09,h*.69],[X[4]-w*.035,h*.73],[X[4]+w*.02,h*.67],[X[4]+w*.08,h*.73],[X[4]+w*.14,h*.69],[X[4]+w*.14,h*.81],[X[4]-w*.14,h*.81]],'#765632','#2c1e11',1);
+                    poly(c,[[X[4]-w*.075,h*.72],[X[4]-w*.045,h*.56],[X[4],h*.49],[X[4]+w*.045,h*.56],[X[4]+w*.075,h*.72]],'#9b7545','#493219',1.3);
+                    poly(c,[[X[4]-w*.045,h*.72],[X[4],h*.49],[X[4],h*.72]],'#d1a96b');
+                    for(let i=-2;i<=2;i++){const q=X[4]+i*w*.045;poly(c,[[q-w*.009,h*.74],[q-w*.007,h*.59],[q,h*.55],[q+w*.007,h*.59],[q+w*.009,h*.74]],'#c69b5d','#493219',.8);}
+                    poly(c,[[X[4]-w*.15,h*.79],[X[4]-w*.06,h*.75],[X[4]+w*.04,h*.79],[X[4]+w*.15,h*.75]],'rgba(226,178,103,.42)');
+                    // Płynne przejścia: szerokie, nakładające się mgły między paletami.
+                    for(let i=0;i<4;i++){const q=w*(.365+i*.09);glow(q,h*.69,w*.105,'rgba(125,151,154,.075)');}
+                    // Delikatny horyzont i ciemna podstawa porządkująca całą panoramę.
+                    const mist=c.createLinearGradient(0,h*.56,0,h*.82);
+                    mist.addColorStop(0,'rgba(8,12,14,0)');mist.addColorStop(.55,'rgba(8,12,14,.10)');mist.addColorStop(1,'rgba(4,7,8,.52)');
+                    c.fillStyle=mist;c.fillRect(w*.18,h*.56,w*.64,h*.26);
                 }
 
                 // Buduje statyczna, bogata scene wielokatow (gory + urwiska + rudy)
@@ -7370,23 +7398,24 @@
                         ctx.drawImage(staticLayer, 0, 0, width, height);
                     }
 
-                    // Bossowie w jednym centralnym pasie, poza bocznymi zakładkami.
-                    if (width >= 980) {
-                        const unit = Math.min(1, width / 1440, height / 760);
-                        const scale = Math.max(0.48, 0.66 * unit);
-                        const baseline = height * 0.79;
-                        drawGreatOlm(ctx, width * 0.22, baseline, scale, t);
-                        drawZulrah(ctx, width * 0.36, baseline, scale * 1.02, t);
-                        drawVerzik(ctx, width * 0.50, baseline, scale * 0.98, t);
-                        drawVorkath(ctx, width * 0.64, baseline, scale * 0.98, t);
-                        drawWardens(ctx, width * 0.78, baseline, scale, t);
-                        // Atmosferyczne drobiny ograniczone do środka panoramy.
+                    // Zwarta, centralna linia bossów: 32–68% szerokości ekranu.
+                    if (width >= 900) {
+                        const fit = Math.min(1, width / 1440, height / 820);
+                        const scale = Math.max(0.58, 0.86 * fit);
+                        const baseY = height * 0.91;
+                        const xs = [0.32,0.41,0.50,0.59,0.68].map(v => width * v);
+                        drawGreatOlm(ctx, xs[0], baseY, scale, t);
+                        drawZulrah(ctx, xs[1], baseY, scale * 1.04, t);
+                        drawVerzik(ctx, xs[2], baseY, scale * 1.02, t);
+                        drawVorkath(ctx, xs[3], baseY, scale * 1.03, t);
+                        drawWardens(ctx, xs[4], baseY, scale, t);
+                        // Świetliki i lodowe drobiny unoszą się wyłącznie nad panoramą.
                         for (let i=0;i<embers.length;i++) {
                             const e=embers[i]; e.y-=e.vy;
-                            if(e.y<0.43){e.y=0.98;e.rx=Math.random();}
-                            const px=width*(0.16+e.rx*0.68)+Math.sin(t*2+e.phase)*9;
-                            ctx.fillStyle=i%2?'rgba(107,230,202,.30)':'rgba(190,205,222,.28)';
-                            ctx.fillRect(px,e.y*height,e.size*.8,e.size*.8);
+                            if(e.y<0.50){e.y=0.96;e.rx=Math.random();}
+                            const px=width*(0.25+e.rx*0.50)+Math.sin(t*1.8+e.phase)*7;
+                            ctx.fillStyle=i%3===0?'rgba(108,255,197,.42)':(i%3===1?'rgba(255,91,129,.30)':'rgba(174,226,255,.38)');
+                            ctx.fillRect(px,e.y*height,e.size,e.size);
                         }
                     }
                     ctx.restore();

@@ -6899,6 +6899,79 @@
                     targetCtx.restore();
                 }
 
+
+                // =========================================================
+                // BIOMY BOSSOW: piec odrebnych krain Gielinor w jednej panoramie
+                // =========================================================
+                function drawBossBiomes(c, w, h, sideW) {
+                    const rx = w - sideW;
+                    const glow = (x, y, radius, color) => {
+                        const g = c.createRadialGradient(x, y, 2, x, y, radius);
+                        g.addColorStop(0, color);
+                        g.addColorStop(1, 'rgba(0,0,0,0)');
+                        c.fillStyle = g;
+                        c.fillRect(x - radius, y - radius, radius * 2, radius * 2);
+                    };
+
+                    // CHAMBERS OF XERIC — pradawna, zielono oswietlona komnata Olma
+                    glow(sideW * 0.53, h * 0.40, sideW * 0.72, 'rgba(40, 211, 132, 0.22)');
+                    poly(c, [[sideW*.08,h*.55],[sideW*.12,h*.31],[sideW*.27,h*.23],[sideW*.43,h*.30],[sideW*.58,h*.20],[sideW*.82,h*.31],[sideW*.91,h*.55]], 'rgba(8,28,23,.78)', '#102c22', 1.2);
+                    poly(c, [[sideW*.12,h*.55],[sideW*.19,h*.34],[sideW*.29,h*.31],[sideW*.31,h*.55]], '#284638', '#0b2119', 1);
+                    poly(c, [[sideW*.65,h*.55],[sideW*.68,h*.31],[sideW*.79,h*.34],[sideW*.87,h*.55]], '#1c3c30', '#0b2119', 1);
+                    poly(c, [[sideW*.31,h*.55],[sideW*.31,h*.39],[sideW*.38,h*.35],[sideW*.45,h*.39],[sideW*.45,h*.55]], '#071710', '#376b4d', 1.1);
+                    poly(c, [[sideW*.22,h*.57],[sideW*.32,h*.50],[sideW*.48,h*.54],[sideW*.63,h*.49],[sideW*.78,h*.57],[sideW*.78,h*.64],[sideW*.22,h*.64]], '#182d24', '#091a14', 1);
+                    // kryształy Xeric
+                    poly(c, [[sideW*.16,h*.57],[sideW*.20,h*.43],[sideW*.24,h*.57]], '#36e99b', '#0c4b31', 1);
+                    poly(c, [[sideW*.73,h*.57],[sideW*.78,h*.39],[sideW*.83,h*.57]], '#83ffd0', '#0c4b31', 1);
+                    poly(c, [[sideW*.79,h*.57],[sideW*.82,h*.47],[sideW*.86,h*.57]], '#20b978', '#0c4b31', .8);
+
+                    // ZUL-ANDRA — toksyczne mokradla, mgla i zielone rozlewiska
+                    glow(sideW * 0.48, h * 0.84, sideW * 0.76, 'rgba(0, 220, 145, 0.16)');
+                    poly(c, [[0,h*.78],[sideW*.25,h*.73],[sideW*.48,h*.78],[sideW*.72,h*.73],[sideW,h*.80],[sideW,h],[0,h]], '#102d27', '#061a16', 1);
+                    poly(c, [[0,h*.86],[sideW*.28,h*.82],[sideW*.48,h*.87],[sideW*.73,h*.81],[sideW,h*.88],[sideW,h],[0,h]], '#145344', '#08251e', 1);
+                    poly(c, [[sideW*.08,h*.90],[sideW*.31,h*.86],[sideW*.47,h*.91],[sideW*.66,h*.86],[sideW*.91,h*.92],[sideW*.82,h],[sideW*.16,h]], 'rgba(20,126,91,.58)');
+                    for (let i=0;i<5;i++) {
+                        const x=sideW*(.10+i*.18), y=h*(.77+(i%2)*.035);
+                        poly(c, [[x,y],[x-5,y-34-(i%3)*8],[x+2,y-18],[x+8,y-42-(i%2)*9],[x+7,y]], i%2?'#376b43':'#24563c', '#102d20', .7);
+                    }
+                    poly(c, [[sideW*.17,h*.91],[sideW*.30,h*.88],[sideW*.39,h*.91],[sideW*.31,h*.94]], 'rgba(82,255,177,.48)');
+                    poly(c, [[sideW*.62,h*.88],[sideW*.77,h*.85],[sideW*.87,h*.89],[sideW*.75,h*.92]], 'rgba(47,230,151,.42)');
+
+                    // THEATRE OF BLOOD — gotyckie wieze i krwawy blask Verzik
+                    glow(rx + sideW*.51, h*.29, sideW*.75, 'rgba(207, 32, 63, 0.24)');
+                    c.fillStyle = 'rgba(117,13,35,.23)';
+                    c.beginPath(); c.arc(rx+sideW*.54,h*.23,sideW*.22,0,Math.PI*2); c.fill();
+                    // ostre wieze zamku
+                    poly(c, [[rx+sideW*.10,h*.58],[rx+sideW*.10,h*.34],[rx+sideW*.17,h*.24],[rx+sideW*.23,h*.34],[rx+sideW*.23,h*.58]], '#34202a', '#120b12', 1.2);
+                    poly(c, [[rx+sideW*.72,h*.58],[rx+sideW*.72,h*.32],[rx+sideW*.80,h*.20],[rx+sideW*.88,h*.32],[rx+sideW*.88,h*.58]], '#2b1b25', '#120b12', 1.2);
+                    poly(c, [[rx+sideW*.30,h*.57],[rx+sideW*.30,h*.35],[rx+sideW*.39,h*.27],[rx+sideW*.48,h*.35],[rx+sideW*.48,h*.57]], '#251720', '#100a10', 1);
+                    poly(c, [[rx+sideW*.52,h*.57],[rx+sideW*.52,h*.35],[rx+sideW*.61,h*.27],[rx+sideW*.70,h*.35],[rx+sideW*.70,h*.57]], '#2c1a25', '#100a10', 1);
+                    // witraze
+                    for(let i=0;i<4;i++){ const x=rx+sideW*(.18+i*.18); poly(c, [[x,h*.43],[x+sideW*.035,h*.43],[x+sideW*.035,h*.52],[x,h*.52]], i%2?'rgba(255,60,95,.55)':'rgba(190,55,104,.45)'); }
+                    poly(c, [[rx+sideW*.08,h*.59],[rx+sideW*.92,h*.59],[rx+sideW*.82,h*.66],[rx+sideW*.18,h*.66]], '#1b1118', '#09070a', 1);
+
+                    // UNGAEL — skute lodowe i zamarzniety brzeg Vorkatha
+                    glow(rx + sideW*.50, h*.62, sideW*.72, 'rgba(75, 186, 239, 0.18)');
+                    poly(c, [[rx,h*.78],[rx+sideW*.15,h*.62],[rx+sideW*.28,h*.70],[rx+sideW*.43,h*.51],[rx+sideW*.57,h*.69],[rx+sideW*.75,h*.55],[rx+sideW,h*.75],[rx+sideW,h*.90],[rx,h*.90]], '#24435a', '#0c1d2b', 1);
+                    poly(c, [[rx+sideW*.15,h*.62],[rx+sideW*.28,h*.70],[rx+sideW*.43,h*.51],[rx+sideW*.36,h*.73]], '#9dddf0', '#32627a', .8);
+                    poly(c, [[rx+sideW*.43,h*.51],[rx+sideW*.57,h*.69],[rx+sideW*.50,h*.75]], '#d5f4ff', '#4b7f99', .8);
+                    poly(c, [[rx+sideW*.75,h*.55],[rx+sideW*.86,h*.72],[rx+sideW*.67,h*.72]], '#b6e8f7', '#4b7f99', .8);
+                    poly(c, [[rx,h*.82],[rx+sideW*.35,h*.77],[rx+sideW*.64,h*.82],[rx+sideW,h*.78],[rx+sideW,h*.91],[rx,h*.91]], 'rgba(122,190,218,.35)');
+
+                    // TOMB OF AMASCUT — pustynna nekropolia i monumentalne pylony Wardens
+                    glow(rx + sideW*.52, h*.88, sideW*.74, 'rgba(228, 163, 72, 0.19)');
+                    poly(c, [[rx,h*.89],[rx+sideW*.18,h*.83],[rx+sideW*.37,h*.87],[rx+sideW*.58,h*.82],[rx+sideW*.78,h*.87],[rx+sideW,h*.82],[rx+sideW,h],[rx,h]], '#574027', '#21170e', 1);
+                    poly(c, [[rx+sideW*.17,h*.94],[rx+sideW*.36,h*.72],[rx+sideW*.55,h*.94]], '#9b713c', '#382615', 1.2);
+                    poly(c, [[rx+sideW*.36,h*.94],[rx+sideW*.55,h*.72],[rx+sideW*.74,h*.94]], '#75532f', '#382615', 1.2);
+                    poly(c, [[rx+sideW*.17,h*.94],[rx+sideW*.36,h*.72],[rx+sideW*.36,h*.94]], '#c49a58');
+                    poly(c, [[rx+sideW*.55,h*.94],[rx+sideW*.74,h*.94],[rx+sideW*.55,h*.72]], '#b58a4c');
+                    // starozytne pylony
+                    poly(c, [[rx+sideW*.05,h*.98],[rx+sideW*.08,h*.78],[rx+sideW*.13,h*.74],[rx+sideW*.18,h*.78],[rx+sideW*.21,h*.98]], '#a17a47', '#3c2a17', 1);
+                    poly(c, [[rx+sideW*.78,h*.98],[rx+sideW*.81,h*.78],[rx+sideW*.86,h*.74],[rx+sideW*.91,h*.78],[rx+sideW*.94,h*.98]], '#8b663c', '#3c2a17', 1);
+                    poly(c, [[rx+sideW*.08,h*.80],[rx+sideW*.18,h*.80],[rx+sideW*.17,h*.84],[rx+sideW*.09,h*.84]], '#d6ad6b');
+                    poly(c, [[rx+sideW*.81,h*.80],[rx+sideW*.91,h*.80],[rx+sideW*.90,h*.84],[rx+sideW*.82,h*.84]], '#d6ad6b');
+                }
+
                 // Buduje statyczna, bogata scene wielokatow (gory + urwiska + rudy)
                 function rebuildStaticScene() {
                     const off = document.createElement('canvas');
@@ -7013,6 +7086,9 @@
                         drawOreNode(octx, rightX + leftW * 0.78, height * 0.91, 1.0, { bright: '#52ecff', mid: '#2eb5c9', dark: '#0c3b42' });
                     }
 
+                    // 5b. Piec czytelnych biomow bossow, z przejsciami swietlnymi po bokach
+                    drawBossBiomes(octx, width, height, leftW);
+
                     // 6. Miekka, radialna winieta (zero prostokata - plynne przejscie)
                     const vig = octx.createRadialGradient(width * 0.5, height * 0.5, width * 0.22, width * 0.5, height * 0.5, width * 0.78);
                     vig.addColorStop(0, 'rgba(12, 9, 6, 0.22)');
@@ -7079,6 +7155,78 @@
                     c.restore();
                 }
 
+
+                // BOSS: VERZIK VITUR — pajecza krolowa Theatre of Blood
+                function drawVerzik(c, x, y, sc, t) {
+                    const pulse = .72 + Math.sin(t*3.1)*.18;
+                    const wing = Math.sin(t*2.2)*9;
+                    c.save(); c.translate(x,y); c.scale(sc,sc);
+                    const aura=c.createRadialGradient(0,-86,8,0,-86,145);
+                    aura.addColorStop(0,`rgba(225,35,83,${.30*pulse})`); aura.addColorStop(1,'rgba(0,0,0,0)');
+                    c.fillStyle=aura; c.beginPath(); c.arc(0,-86,145,0,Math.PI*2); c.fill();
+                    poly(c,[[-70,8],[-35,3],[0,9],[38,3],[72,8],[54,18],[-54,18]],'rgba(0,0,0,.62)');
+                    // pajecze konczyny
+                    poly(c,[[-34,-70],[-62,-48],[-112,-20],[-106,-12],[-55,-35],[-20,-42]],'#4b1729','#160710',2);
+                    poly(c,[[34,-70],[62,-48],[112,-20],[106,-12],[55,-35],[20,-42]],'#64182e','#160710',2);
+                    poly(c,[[-42,-45],[-78,-25],[-94,16],[-84,18],[-60,-12],[-20,-24]],'#351321','#160710',2);
+                    poly(c,[[42,-45],[78,-25],[94,16],[84,18],[60,-12],[20,-24]],'#4a1427','#160710',2);
+                    // skrzydla nietoperza
+                    poly(c,[[-30,-105],[-104,-155+wing],[-84,-89+wing*.4],[-44,-67]],'#5a1b37','#1a0710',1.5);
+                    poly(c,[[-104,-155+wing],[-65,-120+wing*.5],[-84,-89+wing*.4]],'#a52c50');
+                    poly(c,[[30,-105],[104,-155-wing],[84,-89-wing*.4],[44,-67]],'#3d1429','#1a0710',1.5);
+                    poly(c,[[104,-155-wing],[65,-120-wing*.5],[84,-89-wing*.4]],'#8e2346');
+                    // korpus i suknia
+                    poly(c,[[-39,-108],[39,-108],[49,-42],[67,7],[-67,7],[-49,-42]],'#701d37','#1b0811',1.8);
+                    poly(c,[[-36,-100],[0,-112],[0,-40],[-42,-38]],'#b83255','#35101e',1);
+                    poly(c,[[0,-112],[36,-100],[42,-38],[0,-40]],'#4b152b','#1b0811',1);
+                    // twarz i korona
+                    poly(c,[[-25,-145],[25,-145],[31,-111],[0,-98],[-31,-111]],'#d6a5a0','#3d1821',1.4);
+                    poly(c,[[-27,-144],[-42,-169],[-12,-153],[0,-178],[13,-153],[42,-169],[27,-144]],'#9c3150','#3b1020',1.2);
+                    poly(c,[[-17,-130],[-5,-130],[-7,-124],[-16,-124]],'#ff3b77');
+                    poly(c,[[5,-130],[17,-130],[16,-124],[7,-124]],'#ff3b77');
+                    poly(c,[[-10,-111],[10,-111],[0,-103]],'#4b152b');
+                    // swiecace czerwone serce
+                    poly(c,[[-12,-78],[0,-91],[12,-78],[0,-60]],`rgba(255,54,102,${pulse})`,'#ff9bb5',.8);
+                    c.restore();
+                }
+
+                // BOSS: WARDENS — kamienny straznik Tombs of Amascut
+                function drawWardens(c, x, y, sc, t) {
+                    const pulse=.68+Math.sin(t*2.7)*.25, rise=Math.sin(t*1.4)*2.5;
+                    c.save(); c.translate(x,y); c.scale(sc,sc);
+                    const aura=c.createRadialGradient(0,-78,8,0,-78,150);
+                    aura.addColorStop(0,`rgba(239,174,79,${.24*pulse})`); aura.addColorStop(.55,'rgba(34,174,190,.08)'); aura.addColorStop(1,'rgba(0,0,0,0)');
+                    c.fillStyle=aura; c.beginPath(); c.arc(0,-78,150,0,Math.PI*2); c.fill();
+                    poly(c,[[-72,8],[-42,0],[42,0],[72,8],[52,19],[-52,19]],'rgba(0,0,0,.65)');
+                    // nogi i masywne kamienne stopy
+                    poly(c,[[-38,-40],[-8,-40],[-13,3],[-48,8],[-58,-2]],'#65513a','#21180f',1.7);
+                    poly(c,[[8,-40],[38,-40],[58,-2],[48,8],[13,3]],'#493b2c','#21180f',1.7);
+                    poly(c,[[-52,-3],[-16,-5],[-12,8],[-62,11]],'#a17c4d','#21180f',1);
+                    poly(c,[[16,-5],[52,-3],[62,11],[12,8]],'#80613d','#21180f',1);
+                    // tulow jak monumentalny posag
+                    poly(c,[[-47,-112+rise],[47,-112+rise],[58,-42],[34,-25],[-34,-25],[-58,-42]],'#80613f','#21180f',2);
+                    poly(c,[[-42,-105+rise],[0,-115+rise],[0,-37],[-35,-32]],'#b18b52','#342515',1);
+                    poly(c,[[0,-115+rise],[42,-105+rise],[35,-32],[0,-37]],'#59452f','#21180f',1);
+                    // naramienniki i ramiona
+                    poly(c,[[-49,-102+rise],[-78,-91],[-87,-38],[-64,-29],[-43,-67]],'#8c6b43','#241a10',1.5);
+                    poly(c,[[49,-102+rise],[78,-91],[87,-38],[64,-29],[43,-67]],'#6b5338','#241a10',1.5);
+                    poly(c,[[-82,-43],[-91,-25],[-70,-17],[-60,-33]],'#c19a5c','#3b2a17',1);
+                    poly(c,[[82,-43],[91,-25],[70,-17],[60,-33]],'#967447','#3b2a17',1);
+                    // faraonski helm i korona
+                    poly(c,[[-37,-150+rise],[37,-150+rise],[48,-112+rise],[0,-96+rise],[-48,-112+rise]],'#b38b4e','#2b1c0d',1.7);
+                    poly(c,[[-37,-148+rise],[-61,-126+rise],[-48,-105+rise],[-27,-111+rise]],'#d2ad69','#4a3218',1);
+                    poly(c,[[37,-148+rise],[61,-126+rise],[48,-105+rise],[27,-111+rise]],'#81633d','#2b1c0d',1);
+                    poly(c,[[0,-171+rise],[13,-146+rise],[0,-133+rise],[-13,-146+rise]],'#e3bd70','#4a3218',1);
+                    // twarz i oczy
+                    poly(c,[[-25,-139+rise],[25,-139+rise],[20,-111+rise],[0,-102+rise],[-20,-111+rise]],'#d2ae70','#4a3218',1.2);
+                    poly(c,[[-19,-128+rise],[-5,-128+rise],[-7,-121+rise],[-18,-121+rise]],`rgba(63,246,255,${pulse})`);
+                    poly(c,[[5,-128+rise],[19,-128+rise],[18,-121+rise],[7,-121+rise]],`rgba(63,246,255,${pulse})`);
+                    // rdzen pradawnej energii
+                    poly(c,[[-17,-83+rise],[0,-101+rise],[17,-83+rise],[0,-57+rise]],'#163c4c','#63efff',1.2);
+                    poly(c,[[-7,-82+rise],[0,-92+rise],[7,-82+rise],[0,-68+rise]],`rgba(111,255,246,${pulse})`);
+                    c.restore();
+                }
+
                 // BOSS 2: VORKATH (Lodowy smok z Ungael)
                 function drawVorkath(c, x, y, sc, t) {
                     const breath = Math.sin(t * 1.9 + 1) * 3.5;
@@ -7126,37 +7274,34 @@
                 }
 
                 // BOSS 3: GREAT OLM (Krystaliczny smok z Chambers of Xeric)
+                // BOSS 3: GREAT OLM — pradawny smok Chambers of Xeric
                 function drawGreatOlm(c, x, y, sc, t) {
-                    const sway = Math.sin(t * 1.7 + 0.5) * 4;
-                    const crystal = 0.72 + Math.sin(t * 3.1) * 0.28;
-                    c.save();
-                    c.translate(x, y);
-                    c.scale(sc, sc);
-
-                    const glow = c.createRadialGradient(0, -55, 8, 0, -55, 115);
-                    glow.addColorStop(0, `rgba(46, 255, 145, ${0.26 * crystal})`);
-                    glow.addColorStop(1, 'rgba(0, 0, 0, 0)');
-                    c.fillStyle = glow;
-                    c.beginPath();
-                    c.arc(0, -55, 115, 0, Math.PI * 2);
-                    c.fill();
-
-                    // Krysztalowy korpus wyłaniajacy sie z rozpadliny
-                    poly(c, [[-48, 12], [-36, -54 + sway], [0, -72 + sway], [38, -50 + sway], [46, 12]], '#e2ebe6', '#162920', 1.5);
-                    poly(c, [[-36, -54 + sway], [0, -72 + sway], [-4, -12], [-42, 6]], '#ffffff', '#162920', 0.9);
-                    poly(c, [[0, -72 + sway], [38, -50 + sway], [42, 6], [-4, -12]], '#b8ccc2', '#162920', 0.9);
-
-                    // Glowa Olma i szmaragdowe krysztaly Xeric
-                    poly(c, [[-24, -98 + sway], [34, -92 + sway], [44, -74 + sway], [-20, -68 + sway]], '#f2f7f4', '#162920', 1.4);
-                    // Rogi krysztalowe
-                    poly(c, [[-22, -96 + sway], [-42, -122 + sway], [-12, -98 + sway]], '#2ee68a', '#0c3b24', 1.1);
-                    poly(c, [[-6, -98 + sway], [-18, -128 + sway], [6, -97 + sway]], '#5cffad', '#0c3b24', 1.1);
-                    // Swiecace szmaragdowe oczy
-                    poly(c, [[8, -88 + sway], [22, -86 + sway], [20, -80 + sway], [7, -82 + sway]], '#00ff66');
-                    // Lewitujacy krysztal obok
-                    const floatY = Math.sin(t * 2.8) * 5;
-                    poly(c, [[52, -78 + floatY], [62, -96 + floatY], [72, -78 + floatY], [62, -60 + floatY]], '#39ff9c', '#0c3b24', 1.1);
-
+                    const sway=Math.sin(t*1.25)*3, pulse=.72+Math.sin(t*2.8)*.22;
+                    c.save(); c.translate(x,y); c.scale(sc,sc);
+                    const glow=c.createRadialGradient(0,-80,8,0,-80,155);
+                    glow.addColorStop(0,`rgba(62,255,166,${.27*pulse})`); glow.addColorStop(1,'rgba(0,0,0,0)');
+                    c.fillStyle=glow; c.beginPath(); c.arc(0,-80,155,0,Math.PI*2); c.fill();
+                    poly(c,[[-94,9],[-55,0],[50,0],[94,9],[70,20],[-70,20]],'rgba(0,0,0,.68)');
+                    // rozlozyste smocze lapy i pazury
+                    poly(c,[[-60,-56],[-35,-53],[-50,3],[-77,8]],'#aebdb6','#17251e',1.6);
+                    poly(c,[[35,-53],[60,-56],[77,8],[50,3]],'#849c90','#17251e',1.6);
+                    poly(c,[[-75,3],[-49,0],[-46,12],[-84,14]],'#e5eee8','#263b30',1);
+                    poly(c,[[49,0],[75,3],[84,14],[46,12]],'#b9c9c0','#263b30',1);
+                    // dlugi, masywny korpus
+                    poly(c,[[-66,-100+sway],[-32,-126+sway],[38,-122+sway],[75,-84+sway],[61,-38],[28,-20],[-47,-25],[-75,-57]],'#d9e5de','#1a3025',1.8);
+                    poly(c,[[-66,-100+sway],[-32,-126+sway],[-5,-66],[-47,-25],[-75,-57]],'#f5faf6','#294236',1);
+                    poly(c,[[-32,-126+sway],[38,-122+sway],[61,-84+sway],[-5,-66]],'#b5c9bf','#294236',1);
+                    poly(c,[[-5,-66],[61,-84+sway],[75,-38],[28,-20]],'#82998d','#1a3025',1);
+                    // grzbietowe krysztaly
+                    for(let i=0;i<5;i++){const xx=-35+i*18; poly(c,[[xx,-112+sway],[xx+8,-137-(i%2)*9+sway],[xx+17,-111+sway]],i%2?'#5affad':'#28c982','#0b5637',.9);}
+                    // wielka smocza glowa i rogi
+                    poly(c,[[-35,-147+sway],[24,-151+sway],[53,-126+sway],[42,-99+sway],[-12,-91+sway],[-45,-112+sway]],'#edf5f0','#233c30',1.7);
+                    poly(c,[[-30,-145+sway],[-62,-176+sway],[-17,-155+sway]],'#45e99a','#0d5435',1.2);
+                    poly(c,[[12,-149+sway],[43,-181+sway],[32,-145+sway]],'#2fcf83','#0d5435',1.2);
+                    poly(c,[[18,-130+sway],[36,-128+sway],[32,-120+sway],[17,-122+sway]],`rgba(0,255,111,${pulse})`);
+                    poly(c,[[-7,-107+sway],[17,-103+sway],[7,-96+sway],[-9,-99+sway]],'#526b5e');
+                    // kryształowy blask na skroni
+                    poly(c,[[47,-91+sway],[58,-111+sway],[67,-91+sway],[57,-73+sway]],'#43ffad','#0b5637',1);
                     c.restore();
                 }
 
@@ -7256,41 +7401,32 @@
                         ctx.drawImage(staticLayer, 0, 0, width, height);
                     }
 
-                    // Rysuj epickich bossow po bokach ekranu (na duzych i srednich ekranach)
+                    // Pięciu bossów rozmieszczonych w osobnych biomach; środek pozostaje wolny dla treści portalu
                     if (width >= 1120) {
-                        const leftEdge = Math.min(390, width * 0.23);
-                        const rightEdge = width - leftEdge;
+                        const sideW = Math.min(420, width * 0.235);
+                        const rightEdge = width - sideW;
+                        drawGreatOlm(ctx, sideW * 0.53, height * 0.47, 0.78, t);
+                        drawZulrah(ctx, sideW * 0.49, height * 0.88, 0.78, t);
+                        drawVerzik(ctx, rightEdge + sideW * 0.51, height * 0.34, 0.76, t);
+                        drawVorkath(ctx, rightEdge + sideW * 0.52, height * 0.62, 0.73, t);
+                        drawWardens(ctx, rightEdge + sideW * 0.51, height * 0.91, 0.76, t);
 
-                        // Lewa strona: TzTok-Jad, Great Olm, Zulrah
-                        drawTzTokJad(ctx, leftEdge * 0.42, height * 0.49, 0.72, t);
-                        drawGreatOlm(ctx, leftEdge * 0.68, height * 0.72, 0.66, t);
-                        drawZulrah(ctx, leftEdge * 0.34, height * 0.93, 0.72, t);
-
-                        // Prawa strona: Vorkath oraz Corporeal Beast
-                        drawVorkath(ctx, rightEdge + leftEdge * 0.56, height * 0.49, 0.72, t);
-                        drawCorporealBeast(ctx, rightEdge + leftEdge * 0.44, height * 0.76, 0.74, t);
-
-                        // Atmosferyczny zar (lewa strona - Jad) oraz lodowe iskry (prawa strona - Vorkath)
+                        // Drobiny atmosferyczne: popiol po lewej i lodowe iskry po prawej
                         for (let i = 0; i < embers.length; i++) {
                             const e = embers[i];
                             e.y -= e.vy;
-                            if (e.y < 0.32) {
-                                e.y = 0.98;
-                                e.rx = Math.random();
-                            }
+                            if (e.y < 0.32) { e.y = 0.98; e.rx = Math.random(); }
                             const drift = Math.sin(t * 2.2 + e.phase) * 14;
                             const px = e.side === 'left'
-                                ? e.rx * leftEdge * 0.85 + drift
-                                : rightEdge + leftEdge * 0.15 + e.rx * leftEdge * 0.85 + drift;
+                                ? e.rx * sideW * 0.85 + drift
+                                : rightEdge + sideW * 0.15 + e.rx * sideW * 0.85 + drift;
                             const py = e.y * height;
-
                             ctx.fillStyle = e.side === 'left'
-                                ? 'rgba(255, 145, 36, 0.55)'
-                                : 'rgba(110, 225, 255, 0.5)';
+                                ? 'rgba(93, 255, 177, 0.42)'
+                                : 'rgba(255, 180, 95, 0.42)';
                             ctx.fillRect(px, py, e.size, e.size);
                         }
                     }
-
                     ctx.restore();
                     requestAnimationFrame(renderFrame);
                 }

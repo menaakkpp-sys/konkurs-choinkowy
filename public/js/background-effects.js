@@ -414,15 +414,25 @@
                 // =========================================================
 
                 // BOSS GWD 1: GENERAL GRAARDOR (Bandos Stronghold)
+                // Constant boss gradients are valid until the canvas geometry changes.
+                const bossGlowCache = new Map();
+                function constantBossGlow(c, key, y, radius, color) {
+                    if (!bossGlowCache.has(key)) {
+                        const gradient = c.createRadialGradient(0, y, 8, 0, y, radius);
+                        gradient.addColorStop(0, color);
+                        gradient.addColorStop(1, 'rgba(0, 0, 0, 0)');
+                        bossGlowCache.set(key, gradient);
+                    }
+                    return bossGlowCache.get(key);
+                }
+
                 function drawGeneralGraardor(c, x, y, sc, t) {
                     const stomp = Math.sin(t * 2.0) * 2.5;
                     c.save();
                     c.translate(x, y);
                     c.scale(sc, sc);
 
-                    const glow = c.createRadialGradient(0, -64, 8, 0, -64, 120);
-                    glow.addColorStop(0, 'rgba(205, 148, 72, 0.28)');
-                    glow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+                    const glow = constantBossGlow(c, 'graardor', -64, 120, 'rgba(205, 148, 72, 0.28)');
                     c.fillStyle = glow;
                     c.beginPath();
                     c.arc(0, -64, 120, 0, Math.PI * 2);
@@ -553,9 +563,7 @@
                     c.translate(x, y + hover);
                     c.scale(sc, sc);
 
-                    const glow = c.createRadialGradient(0, -70, 8, 0, -70, 130);
-                    glow.addColorStop(0, 'rgba(235, 220, 185, 0.25)');
-                    glow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+                    const glow = constantBossGlow(c, 'kree', -70, 130, 'rgba(235, 220, 185, 0.25)');
                     c.fillStyle = glow;
                     c.beginPath();
                     c.arc(0, -70, 130, 0, Math.PI * 2);
@@ -593,9 +601,7 @@
                     c.translate(x, y + hover);
                     c.scale(sc, sc);
 
-                    const glow = c.createRadialGradient(0, -66, 8, 0, -66, 120);
-                    glow.addColorStop(0, 'rgba(72, 178, 255, 0.28)');
-                    glow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+                    const glow = constantBossGlow(c, 'zilyana', -66, 120, 'rgba(72, 178, 255, 0.28)');
                     c.fillStyle = glow;
                     c.beginPath();
                     c.arc(0, -66, 120, 0, Math.PI * 2);
@@ -864,6 +870,7 @@
                     const nextHeaderW = parent ? parent.clientWidth : nextWidth;
                     const nextHeaderH = parent ? parent.clientHeight : 360;
                     if (staticLayer && nextDpr === dpr && nextWidth === width && nextHeight === height && (!headerCtx || (nextHeaderW === headerW && nextHeaderH === headerH))) return;
+                    bossGlowCache.clear();
                     staticWorldPainted = false;
                     staticHeaderPainted = false;
                     dpr = nextDpr;

@@ -53,3 +53,6 @@ Run node scripts/build-frontend.mjs dist/public to produce a separate preview tr
 
 ## Bundled preview validation
 CI builds a separate dist/public tree, temporarily serves it in place of source assets, runs functional browser tests and isolated five-sample performance tests, then restores source directory. No deployment configuration changes. Source and bundled results remain separate artifacts.
+
+## Constant boss gradient cache
+Reuse the three constant header boss radial gradients (Graardor, Kree'Arra, Zilyana) until geometry changes; clear cache on actual resize. Pulsing gradients, polygon geometry, draw order and resolution are unchanged. Expected three fewer gradient allocations per animated header frame after warmup. Browser fixture checks allocation and resize invalidation; visual equivalence and actual performance gain still require measurement.

@@ -909,10 +909,12 @@
                     if (width >= 900 || !staticWorldPainted) {
                     ctx.save();
                     ctx.scale(dpr, dpr);
-                    ctx.clearRect(0, 0, width, height);
-
+                    // The world layer starts with a fully opaque sky covering every pixel.
+                    // Its full-size copy replaces the previous frame without a separate clear.
                     if (staticLayer) {
                         ctx.drawImage(staticLayer, 0, 0, width, height);
+                    } else {
+                        ctx.clearRect(0, 0, width, height);
                     }
 
                     if (width >= 900) {

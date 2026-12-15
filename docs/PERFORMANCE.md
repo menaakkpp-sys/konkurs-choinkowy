@@ -56,3 +56,6 @@ CI builds a separate dist/public tree, temporarily serves it in place of source 
 
 ## Constant boss gradient cache
 Reuse the three constant header boss radial gradients (Graardor, Kree'Arra, Zilyana) until geometry changes; clear cache on actual resize. Pulsing gradients, polygon geometry, draw order and resolution are unchanged. Expected three fewer gradient allocations per animated header frame after warmup. Browser fixture checks allocation and resize invalidation; visual equivalence and actual performance gain still require measurement.
+
+## Opaque world copy
+The static world bitmap begins with a fully opaque sky fill. Skip the redundant full-world clear before copying that bitmap; retain clear fallback when no static bitmap exists. Header clear remains unchanged because header transparency is not established. Browser test checks every alpha byte of the fixture bitmap and counts world clear/copy calls. Actual GPU savings and visual equivalence across viewport sizes remain to be verified.

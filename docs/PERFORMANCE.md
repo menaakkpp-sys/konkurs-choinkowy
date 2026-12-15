@@ -32,3 +32,6 @@ CI run 49655216050, commit 6b255158e94cd72cf4f5476b968c8d0a49e9d31b: 58 browser 
 
 ## Static canvas and startup guard
 Below existing boss animation thresholds (world 900px, header 1120px), draw static layers once per rebuild instead of every frame. Identical resize dimensions including header size and DPR skip rebuilding deterministic static scenes. Animated desktop layers retain all drawing, particles and cadence. Core startup is guarded against repeated invocation. Browser fixture checks static world draw count and resize invalidation. Visual equivalence and performance improvement still require verification.
+
+## Repeated comparison
+Use five navigations and one-second frame samples per viewport and version; report medians and retain raw samples. Routing disables HTTP cache in Playwright. Sequential shared CI samples still vary and do not establish physical-device performance. Previous single-sample run 49657267303 passed 60 modernized and 2 baseline tests; desktop 18.71 vs 23.31 FPS, mobile 57.93 vs 57.18 FPS; load 416.1 vs 356.5 ms desktop, 345.5 vs 446.2 ms mobile. Keep candidate isolated pending repeated comparison.

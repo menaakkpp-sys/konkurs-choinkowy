@@ -21,6 +21,7 @@ jobs:
       - run: npx playwright test
       - name: Measure pre-refactor baseline
         run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
           git worktree add --detach /tmp/mennica-baseline 5d42b90e88e83ad34534d79c040eb43ce65fef94
           mv public public-modernized
           ln -s /tmp/mennica-baseline/public public

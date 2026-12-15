@@ -847,10 +847,21 @@
                     phase: Math.random() * Math.PI * 2
                 }));
 
+                let staticWorldPainted = false;
+                let staticHeaderPainted = false;
                 function resize() {
-                    dpr = Math.min(window.devicePixelRatio || 1, 2);
-                    width = window.innerWidth;
-                    height = window.innerHeight;
+                    const nextDpr = Math.min(window.devicePixelRatio || 1, 2);
+                    const nextWidth = window.innerWidth;
+                    const nextHeight = window.innerHeight;
+                    const parent = headerCanvas?.parentElement;
+                    const nextHeaderW = parent ? parent.clientWidth : nextWidth;
+                    const nextHeaderH = parent ? parent.clientHeight : 360;
+                    if (staticLayer && nextDpr === dpr && nextWidth === width && nextHeight === height && (!headerCtx || (nextHeaderW === headerW && nextHeaderH === headerH))) return;
+                    staticWorldPainted = false;
+                    staticHeaderPainted = false;
+                    dpr = nextDpr;
+                    width = nextWidth;
+                    height = nextHeight;
                     canvas.width = Math.floor(width * dpr);
                     canvas.height = Math.floor(height * dpr);
                     rebuildStaticScene();
@@ -863,7 +874,7 @@
                     const t = nowMs * 0.001;
 
                     // 1. Renderowanie 5 biomow i 5 bossow God Wars Dungeon w samym <header>
-                    if (headerCtx && headerStaticLayer) {
+                    if (headerCtx && headerStaticLayer && (headerW >= 1120 || !staticHeaderPainted)) {
                         headerCtx.save();
                         headerCtx.scale(dpr, dpr);
                         headerCtx.clearRect(0, 0, headerW, headerH);
@@ -877,9 +888,11 @@
                             drawCommanderZilyana(headerCtx, headerW * 0.945, headerH * 0.21, 0.50, t);
                         }
                         headerCtx.restore();
+                        staticHeaderPainted = true;
                     }
 
                     // 2. Renderowanie glownego tla strony (5 biomow + 5 bossow: Olm, Zulrah, Verzik, Vorkath, Wardens)
+                    if (width >= 900 || !staticWorldPainted) {
                     ctx.save();
                     ctx.scale(dpr, dpr);
                     ctx.clearRect(0, 0, width, height);
@@ -913,6 +926,8 @@
                         }
                     }
                     ctx.restore();
+                    staticWorldPainted = true;
+                    }
                     requestAnimationFrame(renderFrame);
                 }
 

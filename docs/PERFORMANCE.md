@@ -29,3 +29,6 @@ Browser CI now records one-second animation-frame sample, DOM element count, loc
 
 ## First recorded modernized sample (2026-12-15)
 CI run 49655216050, commit 6b255158e94cd72cf4f5476b968c8d0a49e9d31b: 58 browser tests passed in 41.9 s. Desktop 1440x900: 20.72 sampled FPS, load 474 ms. Mobile emulation: effective inner viewport 704x1524 (configured 390x844), 57.51 sampled FPS, load 401.7 ms. Both: 89 local resources, 696348 transfer bytes, 4042 DOM elements. Single sample, reduced motion, external requests blocked, shared CI hardware; no production or comparative performance claim. Investigate desktop animation cost and mobile viewport scaling before changing visual behavior.
+
+## Static canvas and startup guard
+Below existing boss animation thresholds (world 900px, header 1120px), draw static layers once per rebuild instead of every frame. Identical resize dimensions including header size and DPR skip rebuilding deterministic static scenes. Animated desktop layers retain all drawing, particles and cadence. Core startup is guarded against repeated invocation. Browser fixture checks static world draw count and resize invalidation. Visual equivalence and performance improvement still require verification.

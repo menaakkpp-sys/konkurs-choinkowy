@@ -26,3 +26,6 @@ Replace the five boss-position array and map allocation inside renderFrame with 
 
 ## Repeatable local measurement
 Browser CI now records one-second animation-frame sample, DOM element count, local resource count/transfer bytes, navigation timings and viewport screenshot per desktop/mobile project. Results are uploaded in browser-evidence. External requests are blocked, APIs are not live, reduced-motion is enabled and shared CI hardware varies. This is diagnostic evidence, not a production benchmark or a before/after comparison. No arbitrary FPS threshold.
+
+## First recorded modernized sample (2026-12-15)
+CI run 49655216050, commit 6b255158e94cd72cf4f5476b968c8d0a49e9d31b: 58 browser tests passed in 41.9 s. Desktop 1440x900: 20.72 sampled FPS, load 474 ms. Mobile emulation: effective inner viewport 704x1524 (configured 390x844), 57.51 sampled FPS, load 401.7 ms. Both: 89 local resources, 696348 transfer bytes, 4042 DOM elements. Single sample, reduced motion, external requests blocked, shared CI hardware; no production or comparative performance claim. Investigate desktop animation cost and mobile viewport scaling before changing visual behavior.

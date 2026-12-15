@@ -18,7 +18,9 @@ jobs:
         with:
           node-version: '22'
       - run: npm install --no-save --package-lock=false @playwright/test@1.58.2
-      - run: npx playwright test --grep-invert 'profile independent canvas effects'
+      - run: npx playwright test --grep-invert 'profile independent canvas effects|capture local frontend performance evidence|profile full page without selected canvas modules'
+      - name: Measure modernized frontend in isolation
+        run: npx playwright test tests/browser/performance-evidence.spec.mjs --workers=1 --output=modernized-results
       - name: Profile canvas effects in isolation
         run: npx playwright test tests/browser/canvas-profile.spec.mjs --workers=1 --output=canvas-profile-results
       - name: Measure pre-refactor baseline
@@ -28,7 +30,9 @@ jobs:
           mv public public-modernized
           ln -s /tmp/mennica-baseline/public public
           trap 'rm public; mv public-modernized public' EXIT
-          npx playwright test tests/browser/performance-evidence.spec.mjs --output=baseline-results
+          npx playwright test tests/browser/performance-evidence.spec.mjs --workers=1 --output=baseline-results
+      - name: Profile full page with canvas modules omitted individually
+        run: npx playwright test tests/browser/full-page-profile.spec.mjs --workers=1 --output=full-page-profile-results
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -36,4 +40,6 @@ jobs:
           path: |
             test-results/
             baseline-results/
+            modernized-results/
+            full-page-profile-results/
             canvas-profile-results/

@@ -41,3 +41,6 @@ Sequential fresh-page fixtures measure idle, snow, world, header, braziers and c
 
 ## Brazier stand cache
 Run 49659190667: isolated desktop callback costs per frame: snow 0.128ms, world 0.393ms, header 0.268ms, braziers 0.540ms, all 1.256ms; isolated combined 59.25 FPS. Cache each ornate stand in a native-size offscreen canvas, rebuild on theme change. Preserve aura, particle count, sparks, flame tongues, draw order and cadence. Alpha compositing may differ slightly at antialiased edges; visual comparison remains necessary. Test counts six stand gradients per brazier and theme rebuild.
+
+## Full-page controlled comparison
+Separate functional tests from both performance runs; run modernized and original with one worker each. Full-page ablation uses fresh pages, three samples per scenario, local assets only, and disables individual canvas initializers in intercepted test responses, not production files. Results measure combined page behavior, not GPU utilization.

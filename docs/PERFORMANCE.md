@@ -50,3 +50,6 @@ Skip animated header canvas drawing while IntersectionObserver reports it outsid
 
 ## Experimental frontend build
 Run node scripts/build-frontend.mjs dist/public to produce a separate preview tree. Adjacent local CSS links are concatenated in original order, same directory for relative URLs, and imports/charset groups skipped. Adjacent classic scripts are eligible only without strict directives or document.currentScript/write; deferred/external scripts and intervening markup remain barriers. Source modules stay intact. Not wired to deployment; verify browser tests and visual output before use.
+
+## Bundled preview validation
+CI builds a separate dist/public tree, temporarily serves it in place of source assets, runs functional browser tests and isolated five-sample performance tests, then restores source directory. No deployment configuration changes. Source and bundled results remain separate artifacts.

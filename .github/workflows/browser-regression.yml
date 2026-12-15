@@ -33,6 +33,14 @@ jobs:
           npx playwright test tests/browser/performance-evidence.spec.mjs --workers=1 --output=baseline-results
       - name: Profile full page with canvas modules omitted individually
         run: npx playwright test tests/browser/full-page-profile.spec.mjs --workers=1 --output=full-page-profile-results
+      - name: Build and verify bundled preview
+        run: |
+          node scripts/build-frontend.mjs dist/public
+          mv public public-unbundled
+          ln -s dist/public public
+          trap 'rm public; mv public-unbundled public' EXIT
+          npx playwright test --grep-invert 'profile independent canvas effects|capture local frontend performance evidence|profile full page without selected canvas modules' --output=bundled-functional-results
+          npx playwright test tests/browser/performance-evidence.spec.mjs --workers=1 --output=bundled-performance-results
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -41,5 +49,7 @@ jobs:
             test-results/
             baseline-results/
             modernized-results/
+            bundled-functional-results/
+            bundled-performance-results/
             full-page-profile-results/
             canvas-profile-results/

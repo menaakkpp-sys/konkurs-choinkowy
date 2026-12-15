@@ -38,3 +38,6 @@ Use five navigations and one-second frame samples per viewport and version; repo
 
 ## Isolated canvas profile
 Sequential fresh-page fixtures measure idle, snow, world, header, braziers and combined effects, 500ms warmup and 2s sampling. Header fixture suppresses world bosses at logical width 899px but retains static world canvas. Callback wall time measures JS and Canvas submission, not GPU completion. Fixture layout differs from production; mobile may not meet boss thresholds. No application graphics changes.
+
+## Brazier stand cache
+Run 49659190667: isolated desktop callback costs per frame: snow 0.128ms, world 0.393ms, header 0.268ms, braziers 0.540ms, all 1.256ms; isolated combined 59.25 FPS. Cache each ornate stand in a native-size offscreen canvas, rebuild on theme change. Preserve aura, particle count, sparks, flame tongues, draw order and cadence. Alpha compositing may differ slightly at antialiased edges; visual comparison remains necessary. Test counts six stand gradients per brazier and theme rebuild.

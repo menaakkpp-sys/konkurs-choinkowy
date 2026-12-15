@@ -44,3 +44,6 @@ Run 49659190667: isolated desktop callback costs per frame: snow 0.128ms, world 
 
 ## Full-page controlled comparison
 Separate functional tests from both performance runs; run modernized and original with one worker each. Full-page ablation uses fresh pages, three samples per scenario, local assets only, and disables individual canvas initializers in intercepted test responses, not production files. Results measure combined page behavior, not GPU utilization.
+
+## Offscreen header rendering
+Skip animated header canvas drawing while IntersectionObserver reports it outside the viewport. Initial/static redraw after resize still runs; animation resumes using the existing absolute timestamp. World rendering and all visible artwork unchanged. Full-page ablation run 49661203122 showed desktop 31.51 FPS all effects versus 60.53 without world/header module. This optimization targets scrolling, not initial visible-header cost.

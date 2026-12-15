@@ -324,6 +324,13 @@
                 let headerW = 0;
                 let headerH = 0;
                 let headerStaticLayer = null;
+                let headerVisible = true;
+                if (headerCanvas && typeof IntersectionObserver === 'function') {
+                    const observer = new IntersectionObserver(entries => {
+                        headerVisible = entries[0].isIntersecting;
+                    });
+                    observer.observe(headerCanvas);
+                }
 
                 function rebuildHeaderStaticScene() {
                     if (!headerCanvas || !headerCtx) return;
@@ -874,7 +881,7 @@
                     const t = nowMs * 0.001;
 
                     // 1. Renderowanie 5 biomow i 5 bossow God Wars Dungeon w samym <header>
-                    if (headerCtx && headerStaticLayer && (headerW >= 1120 || !staticHeaderPainted)) {
+                    if (headerCtx && headerStaticLayer && ((headerVisible && headerW >= 1120) || !staticHeaderPainted)) {
                         headerCtx.save();
                         headerCtx.scale(dpr, dpr);
                         headerCtx.clearRect(0, 0, headerW, headerH);

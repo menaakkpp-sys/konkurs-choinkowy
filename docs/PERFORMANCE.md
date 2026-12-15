@@ -35,3 +35,6 @@ Below existing boss animation thresholds (world 900px, header 1120px), draw stat
 
 ## Repeated comparison
 Use five navigations and one-second frame samples per viewport and version; report medians and retain raw samples. Routing disables HTTP cache in Playwright. Sequential shared CI samples still vary and do not establish physical-device performance. Previous single-sample run 49657267303 passed 60 modernized and 2 baseline tests; desktop 18.71 vs 23.31 FPS, mobile 57.93 vs 57.18 FPS; load 416.1 vs 356.5 ms desktop, 345.5 vs 446.2 ms mobile. Keep candidate isolated pending repeated comparison.
+
+## Isolated canvas profile
+Sequential fresh-page fixtures measure idle, snow, world, header, braziers and combined effects, 500ms warmup and 2s sampling. Header fixture suppresses world bosses at logical width 899px but retains static world canvas. Callback wall time measures JS and Canvas submission, not GPU completion. Fixture layout differs from production; mobile may not meet boss thresholds. No application graphics changes.

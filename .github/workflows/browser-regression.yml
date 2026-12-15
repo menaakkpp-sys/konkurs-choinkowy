@@ -18,7 +18,9 @@ jobs:
         with:
           node-version: '22'
       - run: npm install --no-save --package-lock=false @playwright/test@1.58.2
-      - run: npx playwright test
+      - run: npx playwright test --grep-invert 'profile independent canvas effects'
+      - name: Profile canvas effects in isolation
+        run: npx playwright test tests/browser/canvas-profile.spec.mjs --workers=1 --output=canvas-profile-results
       - name: Measure pre-refactor baseline
         run: |
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
@@ -34,3 +36,4 @@ jobs:
           path: |
             test-results/
             baseline-results/
+            canvas-profile-results/

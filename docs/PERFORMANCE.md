@@ -47,3 +47,6 @@ Separate functional tests from both performance runs; run modernized and origina
 
 ## Offscreen header rendering
 Skip animated header canvas drawing while IntersectionObserver reports it outside the viewport. Initial/static redraw after resize still runs; animation resumes using the existing absolute timestamp. World rendering and all visible artwork unchanged. Full-page ablation run 49661203122 showed desktop 31.51 FPS all effects versus 60.53 without world/header module. This optimization targets scrolling, not initial visible-header cost.
+
+## Experimental frontend build
+Run node scripts/build-frontend.mjs dist/public to produce a separate preview tree. Adjacent local CSS links are concatenated in original order, same directory for relative URLs, and imports/charset groups skipped. Adjacent classic scripts are eligible only without strict directives or document.currentScript/write; deferred/external scripts and intervening markup remain barriers. Source modules stay intact. Not wired to deployment; verify browser tests and visual output before use.

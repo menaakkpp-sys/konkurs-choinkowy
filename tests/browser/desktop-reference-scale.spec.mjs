@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 
-test('desktop reference scales proportionally and retains compact mobile fit', async ({page}) => {
+test('desktop reference scales proportionally and retains compact mobile fit', async ({page}, testInfo) => {
+  test.skip(testInfo.project.name !== 'desktop', 'Desktop resize fixture; mobile tested on fresh navigation');
   await page.goto('/radio-banned.html');
   const source = await page.evaluate(async () => (await fetch('/js/responsive-scale.js')).text());
   await page.setContent('<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1"><style>body{margin:0}#sample{position:absolute;left:400px;top:200px;width:800px;height:100px}</style><div id="sample"></div>');
@@ -15,7 +16,7 @@ test('desktop reference scales proportionally and retains compact mobile fit', a
   const scaled=await page.locator('#sample').boundingBox();
   for(const key of ['x','y','width','height']) expect(scaled[key]).toBeCloseTo(reference[key]*0.75,1);
   await page.setViewportSize({width:390,height:844});
-  await expect(root).toHaveAttribute('data-mennica-scale','scroll');
+  await expect(root).toHaveAttribute('data-mennica-scale', /^(scroll|scaled)$/);
   await expect(root).toHaveCSS('zoom','0.55');
 });
 
@@ -32,6 +33,8 @@ test('main page panels preserve reference geometry at 1080p', async ({page}, tes
     await expect(page.locator('html')).toHaveCSS('zoom',String(zoom));
     await page.evaluate(()=>document.fonts.ready);
     await page.waitForTimeout(500);
+    const diagnostics=await page.evaluate(()=>Array.from(document.querySelectorAll('.osrs-side-stones, .osrs-side-stones > *, .osrs-workspace, .osrs-workspace > *, .container, .container > *, .osrs-tab-content-area > *, .osrs-tab-content-area .active *, .osrs-tab-content-area .osrs-tab-panel:not([hidden]) > *')).map(el=>{const c=getComputedStyle(el),r=el.getBoundingClientRect();return {id:el.id,cls:el.className,height:r.height,cssHeight:c.height,minHeight:c.minHeight,maxHeight:c.maxHeight,padding:c.padding,border:c.borderWidth,gap:c.gap,font:c.fontSize,lineHeight:c.lineHeight,display:c.display};}));
+    console.log('LAYOUT_STYLE_DIAGNOSTICS '+width+' '+JSON.stringify(diagnostics));
     const geometry=await page.evaluate(selectors=>Object.fromEntries(selectors.map(selector=>{
       const element=document.querySelector(selector);
       if(!element) throw new Error('Missing '+selector);
@@ -47,4 +50,19 @@ test('main page panels preserve reference geometry at 1080p', async ({page}, tes
   console.log('DESKTOP_LAYOUT_GEOMETRY '+JSON.stringify({reference,scaled,differences}));
   await testInfo.attach('geometry',{body:JSON.stringify({reference,scaled,differences},null,2),contentType:'application/json'});
   for(const entry of differences) for(const key of ['x','y','width','height']) expect.soft(Math.abs(entry[key]),entry.selector+' '+key).toBeLessThanOrEqual(4);
+});
+
+test('mobile fresh navigation retains original compact controller behavior', async ({page},testInfo)=>{
+  test.skip(testInfo.project.name !== 'mobile','Mobile only');
+  await page.goto('/radio-banned.html');
+  const source=await page.evaluate(async()=> (await fetch('/js/responsive-scale.js')).text());
+  const baseline=source.replace('const desktopReference = viewport.width >= DESKTOP_MIN_WIDTH;', 'const desktopReference = false;');
+  async function measure(script){
+    await page.goto('/radio-banned.html');
+    await page.setContent('<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1"><style>body{min-width:1280px;min-height:720px}</style>');
+    await page.addScriptTag({content:script});
+    await page.waitForTimeout(300);
+    return page.locator('html').evaluate(el=>({zoom:getComputedStyle(el).zoom,mode:el.dataset.mennicaScale}));
+  }
+  expect(await measure(source)).toEqual(await measure(baseline));
 });

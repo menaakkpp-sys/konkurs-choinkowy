@@ -213,3 +213,35 @@ html[data-mennica-scale="scroll"] {
     header > .clan-activity-panel { top: 8px !important; }
     header > .clan-name-changes-panel { top: 210px !important; }
 }
+
+/* Match the reference desktop container independently of physical viewport breakpoints. */
+html[data-mennica-scale="desktop-reference"] .container {
+    max-width: 1420px;
+}
+
+/* Preserve tab geometry when fractional zoom rounds borders down. Keep content flexible. */
+html[data-mennica-scale="desktop-reference"] .container aside.osrs-side-stones .osrs-stone-tab {
+    min-height: 50px;
+}
+html[data-mennica-scale="desktop-reference"] .container aside.osrs-side-stones #tabBtn-news {
+    min-height: 78px;
+}
+html[data-mennica-scale="desktop-reference"] .container aside.osrs-side-stones #tabBtn-trees {
+    min-height: 68px;
+}
+
+/* Preserve achievement section spacing lost to fractional border rounding.
+   Padding remains content-driven; do not fix the panel height. */
+@media (min-width: 1920px) and (max-width: 2559px) {
+    html[data-mennica-scale="desktop-reference"] .clan-achievements-header,
+    html[data-mennica-scale="desktop-reference"] .clan-ranking-card,
+    html[data-mennica-scale="desktop-reference"] .clan-achievements-table-heading {
+        margin-bottom: 1.333333px;
+    }
+    html[data-mennica-scale="desktop-reference"] .clan-achievements-section {
+        padding-bottom: 2px;
+    }
+    html[data-mennica-scale="desktop-reference"] .clan-achievements {
+        margin-bottom: 6px;
+    }
+}

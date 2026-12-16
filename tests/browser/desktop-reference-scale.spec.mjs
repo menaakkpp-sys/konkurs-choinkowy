@@ -33,7 +33,7 @@ test('main page panels preserve reference geometry at 1080p', async ({page}, tes
     await expect(page.locator('html')).toHaveCSS('zoom',String(zoom));
     await page.evaluate(()=>document.fonts.ready);
     await page.waitForTimeout(500);
-    const diagnostics=await page.evaluate(()=>Array.from(document.querySelectorAll('.osrs-side-stones, .osrs-side-stones > *, .osrs-workspace, .osrs-workspace > *, .container, .container > *')).map(el=>{const c=getComputedStyle(el),r=el.getBoundingClientRect();return {id:el.id,cls:el.className,height:r.height,cssHeight:c.height,minHeight:c.minHeight,maxHeight:c.maxHeight,padding:c.padding,border:c.borderWidth,gap:c.gap,font:c.fontSize,lineHeight:c.lineHeight,display:c.display};}));
+    const diagnostics=await page.evaluate(()=>Array.from(document.querySelectorAll('.osrs-side-stones, .osrs-side-stones > *, .osrs-workspace, .osrs-workspace > *, .container, .container > *, .osrs-tab-content-area > *, .osrs-tab-content-area .active *, .osrs-tab-content-area .osrs-tab-panel:not([hidden]) > *')).map(el=>{const c=getComputedStyle(el),r=el.getBoundingClientRect();return {id:el.id,cls:el.className,height:r.height,cssHeight:c.height,minHeight:c.minHeight,maxHeight:c.maxHeight,padding:c.padding,border:c.borderWidth,gap:c.gap,font:c.fontSize,lineHeight:c.lineHeight,display:c.display};}));
     console.log('LAYOUT_STYLE_DIAGNOSTICS '+width+' '+JSON.stringify(diagnostics));
     const geometry=await page.evaluate(selectors=>Object.fromEntries(selectors.map(selector=>{
       const element=document.querySelector(selector);

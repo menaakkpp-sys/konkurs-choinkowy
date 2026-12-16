@@ -213,3 +213,8 @@ html[data-mennica-scale="scroll"] {
     header > .clan-activity-panel { top: 8px !important; }
     header > .clan-name-changes-panel { top: 210px !important; }
 }
+
+/* Match the reference desktop container independently of physical viewport breakpoints. */
+html[data-mennica-scale="desktop-reference"] .container {
+    max-width: 1420px;
+}

@@ -229,3 +229,16 @@ html[data-mennica-scale="desktop-reference"] .container aside.osrs-side-stones #
 html[data-mennica-scale="desktop-reference"] .container aside.osrs-side-stones #tabBtn-trees {
     min-height: 68px;
 }
+
+/* Preserve achievement section spacing lost to fractional border rounding.
+   Padding remains content-driven; do not fix the panel height. */
+@media (min-width: 1920px) and (max-width: 2559px) {
+    html[data-mennica-scale="desktop-reference"] .clan-achievements-header,
+    html[data-mennica-scale="desktop-reference"] .clan-ranking-card,
+    html[data-mennica-scale="desktop-reference"] .clan-achievements-table-heading {
+        margin-bottom: 1.333333px;
+    }
+    html[data-mennica-scale="desktop-reference"] .clan-achievements-section {
+        padding-bottom: 2px;
+    }
+}

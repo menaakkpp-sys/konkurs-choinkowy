@@ -27,6 +27,8 @@
     root.dataset.initialized = 'true';
     let isAdmin = false;
     let loading = false;
+    let dropPage = 1;
+    let collectionPage = 1;
 
     function setAchievementTableMode(mode) {
         const showCollectionLog = mode === 'collection';
@@ -285,7 +287,7 @@
         details.append(player, itemName, value);
         const counter = document.createElement('small');
         counter.className = 'clan-weekly-entry-counter clan-monthly-entry-counter';
-        counter.textContent = 'To już ' + Number(entryCount || 0).toLocaleString('pl-PL') + ' wpis ' + (item.playerName || 'Nieznany gracz') + ' do dropa tygodnia!';
+        counter.textContent = 'To ' + Number(entryCount || 0).toLocaleString('pl-PL') + ' wpis ' + (item.playerName || 'Nieznany gracz') + ' do dropa tygodnia!';
         weeklyDrop.append(details, counter);
     }
 
@@ -323,7 +325,10 @@
                 const timestamp = Number(drop.createdAt) || 0;
                 if (timestamp > 0) date.dateTime = new Date(timestamp).toISOString();
                 date.textContent = formatDate(drop.createdAt);
-                row.append(nick, value, date);
+                const item = document.createElement('span');
+                item.className = 'clan-drop-item-highlight clan-weekly-total-entry-item';
+                item.textContent = drop.itemName || '';
+                row.append(nick, item, value, date);
                 tooltip.append(row);
             }
         }
@@ -379,7 +384,10 @@
         if (!monthlyTop) return;
         monthlyTop.replaceChildren();
         if (!item || Number(item.totalValueGp) <= 0) {
-            state(monthlyTop, 'W tym miesiacu nie zapisano jeszcze dropow z wartoscia GP.');
+            const emptyValue = document.createElement('span');
+            emptyValue.className = 'clan-weekly-drop-value clan-weekly-empty-value';
+            appendCoinsValue(emptyValue, 0);
+            monthlyTop.append(emptyValue);
             return;
         }
         const player = createPlayerLabel(item.playerName);
@@ -393,7 +401,7 @@
         content.append(player, totalLabel, hover);
         const counter = document.createElement('small');
         counter.className = 'clan-weekly-entry-counter clan-monthly-entry-counter';
-        counter.textContent = 'To już ' + Number(entryCount || 0).toLocaleString('pl-PL') + ' wpis ' + (item.playerName || 'Nieznany gracz') + ' do zarobasa miesiąca!';
+        counter.textContent = 'To ' + Number(entryCount || 0).toLocaleString('pl-PL') + ' wpis ' + (item.playerName || 'Nieznany gracz') + ' do zarobasa miesiąca!';
         monthlyTop.append(content, counter);
     }
 
@@ -445,16 +453,17 @@
             const main = document.createElement('div');
             main.className = 'clan-achievement-copy';
             const heading = document.createElement('h4');
-            if (item.category === 'DROP' && item.player_name) {
+            const playerHeading = ['DROP', 'RAID_DROP', 'PET_DROP'].includes(item.category) && item.player_name;
+            if (playerHeading) {
                 heading.className = 'clan-weekly-drop-player';
                 heading.textContent = item.player_name;
             } else {
                 heading.textContent = categoryLabels[item.category] || 'WYDARZENIE KLANU';
             }
             const summary = document.createElement('p');
-            if (item.player_name && item.category !== 'DROP') summary.append(createPlayerLabel(item.player_name));
+            if (item.player_name && !playerHeading) summary.append(createPlayerLabel(item.player_name));
             if (item.item_name) {
-                if (item.player_name && item.category !== 'DROP') summary.append(document.createTextNode(' - '));
+                if (item.player_name && !playerHeading) summary.append(document.createTextNode(' - '));
                 const itemName = document.createElement('span');
                 itemName.className = 'clan-drop-item-highlight';
                 itemName.textContent = item.item_name;
@@ -473,7 +482,7 @@
             if (!item.player_name && !item.item_name && !(Number(item.value_gp) > 0)) summary.textContent = item.raw_message || 'Wydarzenie klanu';
             const meta = document.createElement('small');
             const sourceName = String(item.source_name || '').trim();
-            const knownSource = sourceName && !/^unknown source$/i.test(sourceName) ? sourceName : '';
+            const knownSource = sourceName && !/^unknown source$/i.test(sourceName) && !(item.category === 'PET_DROP' && /^clan chat$/i.test(sourceName)) ? sourceName : '';
             meta.textContent = [knownSource, formatDate(item.created_at)].filter(Boolean).join(' | ');
             main.append(heading, summary, meta);
             card.append(main);
@@ -573,7 +582,7 @@
             }
             const sourceDate = document.createElement('small');
             sourceDate.className = 'clan-drop-source-date';
-            sourceDate.textContent = [item.sourceName, formatDate(item.sharedAt)].filter(Boolean).join(' | ');
+            sourceDate.textContent = [item.category === 'PET_DROP' && /^clan chat$/i.test(String(item.sourceName || '').trim()) ? '' : item.sourceName, formatDate(item.sharedAt)].filter(Boolean).join(' | ');
             copy.append(heading, meta, sourceDate);
             content.append(imageLink, copy);
             card.append(content);
@@ -583,14 +592,41 @@
         }
     }
 
-    async function load() {
+    function renderDropPagination(info, targetList, onPageChange, labelText) {
+        if (!info) return;
+        const nav = document.createElement('nav');
+        nav.className = 'clan-drop-pagination';
+        nav.setAttribute('aria-label', labelText);
+        const label = document.createElement('span');
+        label.textContent = 'Wpisy ' + (info.total ? ((info.page - 1) * info.pageSize + 1) + '–' + Math.min(info.total, info.page * info.pageSize) + ' z ' + info.total : '0 z 0');
+        nav.append(label);
+        const first = Math.max(1, Math.min(info.page - 2, info.pages - 4));
+        const numbers = Array.from({length: Math.min(5, info.pages)}, (_, i) => [String(first + i), first + i]);
+        for (const [title, target] of [['‹', info.page - 1], ...numbers, ['›', info.page + 1]]) {
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.textContent = title;
+            button.setAttribute('aria-label', title === '‹' ? 'Poprzednia strona' : title === '›' ? 'Następna strona' : 'Strona ' + title);
+            if (target === info.page) button.setAttribute('aria-current', 'page');
+            button.disabled = target === info.page || target < 1 || target > info.pages;
+            button.addEventListener('click', () => {
+                if (loading) return;
+                onPageChange(target);
+                load(true, targetList);
+            });
+            nav.append(button);
+        }
+        targetList.append(nav);
+    }
+
+    async function load(scrollToTop = false, scrollTarget = list) {
         if (loading) return;
         loading = true;
         refreshButton.disabled = true;
         try {
             const [statusResponse, dataResponse] = await Promise.all([
                 fetch('/api/admin/status', { cache: 'no-store' }),
-                fetch('/api/clan/achievements', { cache: 'no-store' })
+                fetch('/api/clan/achievements?dropPage=' + dropPage + '&collectionPage=' + collectionPage, { cache: 'no-store' })
             ]);
             if (statusResponse.ok) {
                 const status = await statusResponse.json();
@@ -605,7 +641,12 @@
             renderMonthlyTop(data.monthlyTopDropper || null, data.monthlyDropDetails || [], data.monthlyTopEntryCount || 0);
             const achievements = Array.isArray(data.achievements) ? data.achievements : [];
             renderAchievements(achievements.filter(item => item.category !== 'COLLECTION_LOG'));
+            if (data.dropPagination) dropPage = data.dropPagination.page;
+            renderDropPagination(data.dropPagination, list, page => { dropPage = page; }, 'Strony dropów');
             renderCollectionLog(achievements);
+            if (data.collectionPagination) collectionPage = data.collectionPagination.page;
+            renderDropPagination(data.collectionPagination, collectionLog, page => { collectionPage = page; }, 'Strony Collection Log');
+            if (scrollToTop === true) scrollTarget.scrollTop = 0;
             renderGallery(Array.isArray(data.drops) ? data.drops : []);
         } catch (error) {
             state(weeklyDrop, 'Nie udalo sie pobrac Dropu tygodnia.', true);
@@ -619,6 +660,6 @@
     }
 
     setRankingTab();
-    refreshButton.addEventListener('click', load);
+    refreshButton.addEventListener('click', () => load());
     load();
 })();

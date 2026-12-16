@@ -241,4 +241,7 @@ html[data-mennica-scale="desktop-reference"] .container aside.osrs-side-stones #
     html[data-mennica-scale="desktop-reference"] .clan-achievements-section {
         padding-bottom: 2px;
     }
+    html[data-mennica-scale="desktop-reference"] .clan-achievements {
+        margin-bottom: 6px;
+    }
 }

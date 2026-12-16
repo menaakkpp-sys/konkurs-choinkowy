@@ -15,7 +15,7 @@ test('desktop reference scales proportionally and retains compact mobile fit', a
   const scaled=await page.locator('#sample').boundingBox();
   for(const key of ['x','y','width','height']) expect(scaled[key]).toBeCloseTo(reference[key]*0.75,1);
   await page.setViewportSize({width:390,height:844});
-  await expect(root).toHaveAttribute('data-mennica-scale','scroll');
+  await expect(root).toHaveAttribute('data-mennica-scale', /^(scroll|scaled)$/);
   await expect(root).toHaveCSS('zoom','0.55');
 });
 

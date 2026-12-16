@@ -218,3 +218,14 @@ html[data-mennica-scale="scroll"] {
 html[data-mennica-scale="desktop-reference"] .container {
     max-width: 1420px;
 }
+
+/* Preserve tab geometry when fractional zoom rounds borders down. Keep content flexible. */
+html[data-mennica-scale="desktop-reference"] .container aside.osrs-side-stones .osrs-stone-tab {
+    min-height: 50px;
+}
+html[data-mennica-scale="desktop-reference"] .container aside.osrs-side-stones #tabBtn-news {
+    min-height: 78px;
+}
+html[data-mennica-scale="desktop-reference"] .container aside.osrs-side-stones #tabBtn-trees {
+    min-height: 68px;
+}

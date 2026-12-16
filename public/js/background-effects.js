@@ -35,6 +35,7 @@
                 }));
 
                 window.addEventListener('resize', () => {
+                    if (width === window.innerWidth && height === window.innerHeight) return;
                     width = canvas.width = window.innerWidth;
                     height = canvas.height = window.innerHeight;
                 });
@@ -199,6 +200,19 @@
                     poly(c, [[w * 0.945, topH * 0.16], [w, topH * 0.26], [w, topH * 0.64], [w * 0.92, topH * 0.62]], 'rgba(60, 91, 122, 0.85)');
                     const sPillar = midX[4] + 38;
                     poly(c, [[sPillar - 6, topH * 0.32], [sPillar, topH * 0.10], [sPillar + 6, topH * 0.32]], 'rgba(203, 227, 247, 0.90)');
+
+                    // Zloza rud na skalnych zboczach naglowka, poza glownym tlem bossow.
+                    if (w >= 1180) {
+                        const oreScale = Math.min(0.65, topH / 420);
+                        drawOreNode(c, w * 0.075, topH * 0.35, oreScale * 0.8, { bright: '#6b9cff', mid: '#3b5fa8', dark: '#101d3b' });
+                        drawOreNode(c, w * 0.17, topH * 0.69, oreScale * 0.85, { bright: '#66d96b', mid: '#3b8c3f', dark: '#113313' });
+                        drawOreNode(c, w * 0.925, topH * 0.35, oreScale * 0.8, { bright: '#ffe866', mid: '#e5b822', dark: '#5e4600' });
+                        drawOreNode(c, w * 0.83, topH * 0.69, oreScale * 0.85, { bright: '#b983ff', mid: '#8051b5', dark: '#38204d' });
+                        drawOreNode(c, w * 0.035, topH * 0.49, oreScale, { bright: '#52ecff', mid: '#2eb5c9', dark: '#0c3b42' });
+                        drawOreNode(c, w * 0.115, topH * 0.58, oreScale, { bright: '#ffe866', mid: '#e5b822', dark: '#5e4600' });
+                        drawOreNode(c, w * 0.965, topH * 0.49, oreScale, { bright: '#66d96b', mid: '#3b8c3f', dark: '#113313' });
+                        drawOreNode(c, w * 0.885, topH * 0.58, oreScale, { bright: '#6b9cff', mid: '#3b5fa8', dark: '#101d3b' });
+                    }
 
                     // Plynne mgly lacznikowe na granicach biomow GWD
                     [0.19, 0.39, 0.61, 0.81].forEach(bx => {
@@ -379,16 +393,6 @@
 
                     // 2. Pelnoekranowe 5 biomow raidow i bossow swiata (Chambers of Xeric, Zul-Andra, ToB, Ungael, ToA)
                     drawBossBiomes(octx, width, height);
-
-                    // 3. Zloza rud OSRS wkomponowane w boczne klify
-                    if (width >= 1180) {
-                        const leftW = Math.min(430, width * 0.25);
-                        const rightX = width - leftW;
-                        drawOreNode(octx, leftW * 0.22, height * 0.56, 0.95, { bright: '#52ecff', mid: '#2eb5c9', dark: '#0c3b42' });
-                        drawOreNode(octx, leftW * 0.46, height * 0.72, 0.88, { bright: '#ffe866', mid: '#e5b822', dark: '#5e4600' });
-                        drawOreNode(octx, rightX + leftW * 0.78, height * 0.56, 0.95, { bright: '#66d96b', mid: '#3b8c3f', dark: '#113313' });
-                        drawOreNode(octx, rightX + leftW * 0.54, height * 0.72, 0.88, { bright: '#6b9cff', mid: '#3b5fa8', dark: '#101d3b' });
-                    }
 
                     // 4. Miekka, radialna winieta
                     const vig = octx.createRadialGradient(width * 0.5, height * 0.5, width * 0.24, width * 0.5, height * 0.5, width * 0.80);
@@ -891,13 +895,13 @@
                         const fit = Math.min(1, width / 1440, height / 820);
                         const scale = Math.max(0.56, 0.84 * fit);
                         const baseY = height * 0.91;
-                        const xs = [0.105, 0.30, 0.50, 0.70, 0.895].map(v => width * v);
+                        const x0 = width * 0.105, x1 = width * 0.30, x2 = width * 0.50, x3 = width * 0.70, x4 = width * 0.895;
 
-                        drawGreatOlm(ctx, xs[0], baseY, scale, t);
-                        drawZulrah(ctx, xs[1], baseY, scale * 1.04, t);
-                        drawVerzik(ctx, xs[2], baseY, scale * 1.02, t);
-                        drawVorkath(ctx, xs[3], baseY, scale * 1.03, t);
-                        drawWardens(ctx, xs[4], baseY, scale, t);
+                        drawGreatOlm(ctx, x0, baseY, scale, t);
+                        drawZulrah(ctx, x1, baseY, scale * 1.04, t);
+                        drawVerzik(ctx, x2, baseY, scale * 1.02, t);
+                        drawVorkath(ctx, x3, baseY, scale * 1.03, t);
+                        drawWardens(ctx, x4, baseY, scale, t);
 
                         for (let i = 0; i < embers.length; i++) {
                             const e = embers[i];

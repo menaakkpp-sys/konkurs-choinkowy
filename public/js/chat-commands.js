@@ -1,12 +1,11 @@
 /* ==========================================================================
  * CHAT COMMANDS — registry of slash commands.
- * Public: /pomoc. Administrator-only: /kufer [amount].
+ * Public: /pomoc. Administrator-only: /ogloszenia and /reset.
  * Permissions are checked in the UI for discoverability and again by Worker
  * for writes. Do not add a command here without implementing its action.
  * ========================================================================== */
 (() => {
   'use strict';
-  const formatGp = value => new Intl.NumberFormat('en-US').format(value) + ' GP';
   const commands = [
     {
       name: '/pomoc',
@@ -38,13 +37,13 @@
     {
       name: '/reset',
       insertText: '/reset ',
-      usage: '/reset <topweekly|allweekly|weeklyrecord>',
+      usage: '/reset <topweekly|allweekly|weeklyrecord|liczniki>',
       description: 'Recznie resetuje Drop tygodnia, tygodniowe statystyki lub Nasz tygodniowy rekord.',
       adminOnly: true,
       async execute({ args, notify }) {
         const mode = String(args[0] || '').toLowerCase();
-        if (args.length !== 1 || !['topweekly', 'allweekly', 'weeklyrecord'].includes(mode)) {
-          throw new Error('Uzycie: /reset <topweekly|allweekly|weeklyrecord>.');
+        if (args.length !== 1 || !['topweekly', 'allweekly', 'weeklyrecord', 'liczniki'].includes(mode)) {
+          throw new Error('Uzycie: /reset <topweekly|allweekly|weeklyrecord|liczniki>.');
         }
         const response = await fetch('/api/admin/clan/weekly-reset', {
           method: 'POST',
@@ -54,42 +53,14 @@
         });
         const result = await response.json().catch(() => ({}));
         if (!response.ok || result.success !== true) throw new Error(result.error || 'Nie udalo sie wykonac resetu.');
-        notify(mode === 'topweekly'
+        notify(mode === 'liczniki' ? 'Zresetowano liczniki GP na stronie.' : mode === 'topweekly'
           ? 'Zresetowano Drop tygodnia.'
           : mode === 'allweekly'
             ? 'Zresetowano Drop tygodnia i laczna wartosc dropow.'
             : 'Zresetowano Nasz tygodniowy rekord.');
       }
-    },
-    {
-      name: '/kufer',
-      insertText: '/kufer ',
-      usage: '/kufer <kwota>',
-      description: 'Ustaw stan Clan Coffera w GP. Bez kwoty pokazuje obecny stan.',
-      adminOnly: true,
-      async execute({ args, notify }) {
-        if (args.length > 1 || (args.length === 1 && !/^\d{1,16}$/.test(args[0]))) {
-          throw new Error('Uzycie: /kufer <kwota>. Kwota musi byc nieujemna liczba calkowita.');
-        }
-        if (!args.length) {
-          const response = await fetch('/api/clan-coffer', { credentials: 'same-origin', cache: 'no-store' });
-          const result = await response.json().catch(() => ({}));
-          if (!response.ok) throw new Error(result.error || 'Nie udalo sie pobrac stanu kufra.');
-          notify('Aktualny stan Clan Coffera: ' + formatGp(Number(result.amount || 0)) + '.');
-          return;
-        }
-        const amount = args[0];
-        const response = await fetch('/api/clan-coffer', {
-          method: 'POST',
-          credentials: 'same-origin',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ amount })
-        });
-        const result = await response.json().catch(() => ({}));
-        if (!response.ok || result.success !== true) throw new Error(result.error || 'Nie udalo sie zapisac stanu kufra.');
-        notify('Ustawiono stan Clan Coffera na ' + formatGp(Number(result.amount)) + '.');
-      }
     }
+
   ];
 
   window.OSRS_CHAT_COMMANDS = Object.freeze({

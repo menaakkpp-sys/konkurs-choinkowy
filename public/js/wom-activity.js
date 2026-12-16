@@ -5,14 +5,15 @@
 (() => {
   // MENU AKTYWNOŚCI KLANU — dane z grupy Wise Old Man #14406.
   const list = document.getElementById("clanActivityList");
-  if (!list) return;
+  if (!list || list.dataset.activityInitialized === 'true') return;
+  list.dataset.activityInitialized = 'true';
 
   const rankIcons = {
     "Owner":3063, "Deputy Owner":3064, "Administrator":3065, "Kitten":3067,
     "Imp":3077, "Lieutenant":3100, "Proselyte":3101, "Captain":3102,
     "Major":3103, "General":3104, "Master":3105, "Defiler":3287
   };
-  const rankIconUrl = id => "https://osrsclans.cc/api/v1/osrs/sprites/" + id + ".webp?scale=8";
+  const rankIconUrl = id => "/images/clan-ranks/" + id + ".webp";
 
   const roleLabels = {
     owner: "Owner", "deputy owner": "Deputy Owner", administrator: "Administrator",
@@ -82,11 +83,16 @@
     throw lastError || new Error("Wise Old Man niedostępny");
   }
 
+  let loading = false;
   async function load() {
+    if (loading) return;
+    loading = true;
     try {
       render(await getActivity());
     } catch (_) {
       list.innerHTML = '<div class="clan-activity-state error">Nie udało się pobrać aktywności WOM.</div>';
+    } finally {
+      loading = false;
     }
   }
 

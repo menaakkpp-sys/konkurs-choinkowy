@@ -30,9 +30,10 @@ export async function handleBoss(request,env,url){
   if(admin&&!await isAdmin(request,env))return path.startsWith('/admin/')?Response.redirect(url.origin+'/admin.html',302):fail('Zaloguj się jako administrator.',403);
   if(path==='/admin/boss-tygodnia')return new Response(ADMIN_PAGE,{headers:{'Content-Type':'text/html;charset=utf-8','Cache-Control':'no-store'}});
   const kill=path==='/api/boss-week/kc';
-  if(!admin&&!kill&&path!='/api/boss-week')return fail('Brak trasy',404);
+  const pluginSession=path==='/api/boss-week/session';
+  if(!admin&&!kill&&!pluginSession&&path!='/api/boss-week')return fail('Brak trasy',404);
   const post=request.method==='POST';
-  if(post?!admin&&!kill:request.method!=='GET'||kill)return fail('Metoda niedozwolona',405);
+  if(post?!admin&&!kill&&!pluginSession:request.method!=='GET'||kill||pluginSession)return fail('Metoda niedozwolona',405);
   let b;
   if(post){
     if(admin&&request.headers.get('Origin')!==url.origin)return fail('Niedozwolone źródło',403);
@@ -47,6 +48,17 @@ export async function handleBoss(request,env,url){
   const {rev,data}=await db.prepare('SELECT rev,data FROM bw_config WHERE id=1').first();
   const state=JSON.parse(data), now=Date.now();
   const c=state.rounds.find(x=>!x.closed&&now<x.end)||state.rounds.at(-1);
+  if(pluginSession){
+    const player=key(b.player);
+    if(!player||b.clan!=='Mennica'||b.member!==true||!state.members.includes(player)||now-state.sync>=ttl)return fail('Brak aktualnego potwierdzenia składu',403);
+    if(!/^[A-Za-z0-9_-]{40,60}$/.test(b.token||''))return fail('Brak parowania',403);
+    await ensurePairedNickTables(env);
+    const hash=await sha256(b.token);
+    const pair=await db.prepare('SELECT nick FROM radio_plugin_nicks JOIN radio_plugin_pairings USING(token_hash) WHERE token_hash=?').bind(hash).first();
+    if(!pair||key(pair.nick)!==player)return fail('Niepotwierdzona postać',403);
+    const active=c&&phase(c,now)==='active'?{id:c.id,title:c.title,phase:'active',goals:c.goals}:null;
+    return reply({round:active});
+  }
   if(!post){
     if(!admin){
       const visible=c&&!c.hidden?await results(db,c):null;

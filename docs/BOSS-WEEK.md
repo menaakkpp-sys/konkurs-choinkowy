@@ -8,3 +8,5 @@ POST /api/boss-week/kc JSON z tokenem istniejącego parowania radia, player (bie
 ## Przed publikacją
 Na osobnej D1 sprawdzić uprawnienia, termin, pauzę, duplikaty, skład wygasły, konto gościa, zmianę postaci i powtórną wysyłkę. Porównać nagłówek w 1080p i 1440p oraz na telefonie, sprawdzić radio, czat, kalendarz i pozycjonowanie szczegółów. Powrót przez revert commita bez kasowania danych.
 Grafiki z https://oldschool.runescape.wiki/w/Boss — Scurrius.png, Zulrah_(serpentine).png i Vorkath.png, Jagex.
+## Uwierzytelnienie sesji pluginu
+POST /api/boss-week/session przyjmuje token parowania, bieżący nick, clan=Mennica i member=true. Serwer sprawdza aktualny skład oraz zgodność sparowanego nicku, a następnie zwraca jedynie aktywny identyfikator rundy i cele. Endpoint działa także przy ukrytym pasku; publiczny GET nadal nie ujawnia ukrytej rundy. Wysyłka KC wymaga później POST /api/boss-week/kc w oknie dwóch minut.

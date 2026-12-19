@@ -1,3 +1,4 @@
+import { readWithSchemaRepair } from "./radio-read-schema.mjs";
 import { cookieValue } from "../auth.mjs";
 const clientPattern=/^[a-zA-Z0-9_-]{12,80}$/;
 export function gameNick(value){
@@ -9,13 +10,14 @@ export async function ensurePairedNickTables(env){
   await env.DB.prepare("CREATE TABLE IF NOT EXISTS radio_plugin_nicks (token_hash TEXT PRIMARY KEY, nick TEXT NOT NULL)").run();
   await env.DB.prepare("CREATE TABLE IF NOT EXISTS radio_plugin_revocations (token_hash TEXT PRIMARY KEY, revoked_at INTEGER NOT NULL)").run();
 }
-export async function pairedNick(env,request,clientId){
+export async function pairedNick(env,request,clientId,{lazy=false}={}){
   // The HttpOnly browser cookie takes precedence over a user-supplied ID.
   const cookie=cookieValue(request,"__Host-mennica_radio_client");
   const id=clientPattern.test(cookie||"")?cookie:String(clientId||"");
   if(!clientPattern.test(id))return {id:"",nick:null};
-  await ensurePairedNickTables(env);
-  const row=await env.DB.prepare("SELECT n.nick FROM radio_plugin_pairings p LEFT JOIN radio_plugin_nicks n ON n.token_hash=p.token_hash WHERE p.client_id=? ORDER BY p.created_at DESC,p.token_hash DESC LIMIT 1").bind(id).first();
+  if(!lazy)await ensurePairedNickTables(env);
+  const read=()=>env.DB.prepare("SELECT n.nick FROM radio_plugin_pairings p LEFT JOIN radio_plugin_nicks n ON n.token_hash=p.token_hash WHERE p.client_id=? ORDER BY p.created_at DESC,p.token_hash DESC LIMIT 1").bind(id).first();
+  const row=lazy?await readWithSchemaRepair(read,()=>ensurePairedNickTables(env),/no such table:\s*radio_plugin_(?:pairings|nicks)\b/i):await read();
   return {id,nick:gameNick(row?.nick)};
 }
 export function pairedNickCookie(id){

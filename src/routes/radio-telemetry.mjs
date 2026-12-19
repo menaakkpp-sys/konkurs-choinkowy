@@ -1,4 +1,35 @@
+import { handleRadioPairing } from "./radio-pairing.mjs";
+import { handleRadioSkip } from "./radio-skip.mjs";
+
 export async function handleRadioTelemetry(request,env,url){
+    // Aggregate existing read contracts without changing legacy clients.
+    if (url.pathname === "/api/radio/plugin/snapshot" && request.method === "POST") {
+      const headers = { "Cache-Control": "no-store" };
+      try {
+        const body = await request.json();
+        if (!body || typeof body !== "object" || Array.isArray(body)) return Response.json({ error: "Invalid snapshot request." }, { status: 400, headers });
+        const token = body.token;
+        if (token != null && (typeof token !== "string" || !/^[A-Za-z0-9_-]{40,60}$/.test(token))) return Response.json({ error: "Invalid token." }, { status: 400, headers });
+        const invoke = async (handler, path, payload) => {
+          const target = new URL(path, url.origin);
+          const req = new Request(target, payload === undefined ? { method: "GET" } : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+          const response = await handler(req, env, target);
+          return { status: response.status, data: await response.json() };
+        };
+        const track = await invoke(handleRadioTelemetry, "/api/radio/plugin/current-track");
+        let pairing = null, skip = null;
+        if (token) {
+          pairing = await invoke(handleRadioPairing, "/api/radio/plugin/status", { token, nick: body.nick });
+          if (pairing.status === 200 && pairing.data.paired && track.status === 200 && track.data.videoId && track.data.startedAt) {
+            skip = await invoke(handleRadioSkip, "/api/radio/plugin/skip-status", { token, videoId: track.data.videoId, startedAt: track.data.startedAt });
+          }
+        }
+        return Response.json({ version: 1, track, pairing, skip }, { headers });
+      } catch {
+        return Response.json({ error: "Unable to read radio snapshot." }, { status: 500, headers });
+      }
+    }
+
     // Browser playback telemetry used to animate the RuneLite track-title overlay.
     if (url.pathname === "/api/radio/plugin/track-progress" && request.method === "POST") {
       try {

@@ -19,7 +19,7 @@ test('public excludes identity and personal votes even with valid credentials; p
  const {skipVotedByMe,...queue}=legacy.queue[0];
  assert.deepEqual(pub.queue,[queue]);assert.deepEqual(pub.state,legacy.state);
  assert.equal(pub.skipVoteCount,legacy.skipVoteCount);
- assert.equal(f.queries.length,6);assert.ok(!f.queries.some(q=>/clue_skip_balances|radio_plugin_pairings|client_id = \?/.test(q)));
+ assert.equal(f.queries.length,5);assert.equal(f.queries.filter(q=>q.includes('AS public_vote_count')).length,1);assert.ok(!f.queries.some(q=>/clue_skip_balances|radio_plugin_pairings|client_id = \?/.test(q)));
  f.clear();const {data:priv,headers:privateHeaders}=await read(f,'private');
  assert.equal(privateHeaders.get('cache-control'),'no-store');assert.ok(privateHeaders.get('set-cookie'));
  assert.deepEqual(priv,{scope:'private',clueSkipBalance:3,clueStandardSkipBalance:2,clueHardSkipBalance:1,pairedNick:'Player',trackKey:videoId+':'+startedAt,skipVotedByMe:true,queueVotedIds:[2]});

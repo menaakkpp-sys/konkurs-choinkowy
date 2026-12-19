@@ -49,10 +49,10 @@ test('expired final listener causes one queue cleanup, and a stable empty status
   assert.equal(f.sqlite.prepare('SELECT COUNT(*) AS n FROM radio_skip_votes').get().n,0);
   f.clear();await read(f);assert.equal(f.queries.some(statusWrite),false);assert.equal(f.queries.some(q=>q==='DELETE FROM radio_queue'),false);
 });
-test('steady heartbeat executes five statements, preserves expiry and does not reset queue or repeat announcements',async t=>{
+test('steady heartbeat executes four statements, preserves expiry and does not reset queue or repeat announcements',async t=>{
   const f=radioReadDb();t.after(f.close);
   assert.deepEqual(await heartbeat(f,true),{success:true,count:1});
-  assert.equal(f.queries.length,5);assert.equal(f.queries.some(ddl),false);assert.equal(f.queries.some(statusWrite),false);
+  assert.equal(f.queries.length,4);assert.equal(f.queries.some(ddl),false);assert.equal(f.queries.some(statusWrite),false);
   assert.equal(f.sqlite.prepare('SELECT COUNT(*) AS n FROM radio_plugin_listener_events').get().n,0);
   assert.equal(f.sqlite.prepare('SELECT COUNT(*) AS n FROM radio_queue').get().n,2);
   assert.deepEqual(await heartbeat(f,false),{success:true,count:0});
@@ -67,7 +67,7 @@ test('legacy heartbeat initializes tables, first join publishes exactly one even
   const f=radioReadDb({ready:false,active:false});t.after(f.close);
   assert.deepEqual(await heartbeat(f,true),{success:true,count:1});
   assert.equal(f.sqlite.prepare('SELECT COUNT(*) AS n FROM radio_plugin_listener_events').get().n,1);
-  f.clear();assert.deepEqual(await heartbeat(f,true),{success:true,count:1});assert.equal(f.queries.length,5);
+  f.clear();assert.deepEqual(await heartbeat(f,true),{success:true,count:1});assert.equal(f.queries.length,4);
 });
 test('only specific missing schema triggers one repair, and arbitrary D1 errors never trigger DDL',async()=>{
   let repaired=0,attempt=0;

@@ -1,4 +1,16 @@
+const initialized = new WeakMap();
 export async function ensureRadioBanTables(env) {
+  const db=env.DB;
+  let pending=initialized.get(db);
+  if(!pending){
+    pending=initialize(env);
+    initialized.set(db,pending);
+  }
+  try { await pending; }
+  catch(error){ if(initialized.get(db)===pending)initialized.delete(db); throw error; }
+}
+
+async function initialize(env) {
       const columns = await env.DB.prepare("PRAGMA table_info(radio_queue)").all();
       if (!columns.results?.some(column => column.name === "queue_position")) {
         try { await env.DB.prepare("ALTER TABLE radio_queue ADD COLUMN queue_position INTEGER").run(); }

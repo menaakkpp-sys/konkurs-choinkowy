@@ -37,6 +37,7 @@
  async function load(id){
    data=await request(api+(id?'?id='+encodeURIComponent(id):''));
    round=data.round;
+   $('bw-trusted-status').textContent=data.rosterApprovedAt?'Zatwierdzono '+data.members.length+' członków: '+new Date(data.rosterApprovedAt).toLocaleString('pl-PL',{timeZone:zone}):'Brak zatwierdzonej listy — zgłoszenia KC są wstrzymane.';
    $('rounds').replaceChildren(...data.rounds.map(c=>new Option(c.title+' · '+date(c.start).slice(0,10),c.id,false,c.id===round?.id)));
    const info=$('info');
    info.replaceChildren();
@@ -118,6 +119,14 @@
  rosterPanel.id='bw-roster';
  rosterPanel.innerHTML='<div class="bw-flex"><h2>Synchronizacja klanowiczów</h2><button type="button" id="bw-roster-refresh">Odśwież listę</button></div><p id="bw-roster-status" role="status">Ładowanie…</p><input id="bw-roster-search" type="search" placeholder="Szukaj nicku lub rangi" aria-label="Szukaj klanowicza"><div class="scroll"><table><thead><tr><th>Nick</th><th>Ranga</th></tr></thead><tbody id="bw-roster-rows"></tbody></table></div>';
  $('scores').after(rosterPanel);
+ const trusted=document.createElement('div');
+ trusted.innerHTML='<p id="bw-trusted-status" role="status"></p><button type="button" id="bw-roster-approve" disabled>Zatwierdź wyświetloną listę do konkursów</button>';
+ rosterPanel.append(trusted);
+ $('bw-roster-approve').onclick=()=>{
+   if(!roster.length||!data)return;
+   const names=roster.map(m=>m.name);
+   if(confirm('Zatwierdzić dokładnie tych '+names.length+' członków do konkursów?\n'+names.join(', ')))save('approve-roster',{members:names});
+ };
  let roster=[];
  function renderRoster(){
    const query=$('bw-roster-search').value.trim().toLowerCase();
@@ -130,12 +139,13 @@
    }
  }
  async function loadRoster(){
-   const btn=$('bw-roster-refresh');btn.disabled=true;
+   const btn=$('bw-roster-refresh');btn.disabled=true;$('bw-roster-approve').disabled=true;
    try{
      const result=await request('/api/clan/roster?admin=1',{cache:'no-store'});
      roster=result.members;
      $('bw-roster-status').textContent=(result.source==='plugin'?'RuneLite':'Lista awaryjna — brak synchronizacji')+' · '+roster.length+' klanowiczów · '+(result.syncedAt?'Ostatnia synchronizacja: '+new Date(result.syncedAt).toLocaleString('pl-PL',{timeZone:zone}):'Brak zapisanej daty synchronizacji');
      renderRoster();
+     $('bw-roster-approve').disabled=result.source!=='plugin'||!roster.length;
    }catch(e){$('bw-roster-status').textContent='Nie udało się odświeżyć: '+e.message; }
    finally{btn.disabled=false;}
  }

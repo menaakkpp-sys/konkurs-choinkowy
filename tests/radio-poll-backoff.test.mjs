@@ -16,3 +16,12 @@ test('idle radio polls every 15 seconds but active playback and queues retain 3 
  assert.equal(ctx.radioPollInterval(false,{state:{video_id:'abc'},queue:[]}),3000);
  assert.equal(ctx.radioPollInterval(false,{state:null,queue:[{id:1}]}),3000);
 });
+
+test('ordinary users poll admin status every minute; privileged users retain ten seconds',()=>{
+ const ctx={};vm.createContext(ctx);
+ vm.runInContext(source.slice(source.indexOf(' function radioAdminPollInterval('),source.indexOf(' function radioPollGate(')),ctx);
+ assert.equal(ctx.radioAdminPollInterval(false,false),60000);
+ assert.equal(ctx.radioAdminPollInterval(true,false),10000);
+ assert.equal(ctx.radioAdminPollInterval(false,true),10000);
+ assert.equal(ctx.radioAdminPollInterval(true,true),10000);
+});

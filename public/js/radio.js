@@ -273,7 +273,9 @@
    $('radioTime').textContent='--:-- / --:--';$('radioProgress').style.width='0%';
   }
  }
- async function refresh(){if(refreshInFlight)return;refreshInFlight=true;try{const t0=Date.now(),r=await fetch('/api/radio?clientId='+encodeURIComponent(listenerClientId),{cache:'no-store',credentials:'same-origin'}),t1=Date.now(),d=await readApi(r);if(Number.isFinite(Number(d.serverNow))){const rtt=t1-t0,off=Number(d.serverNow)-(t0+t1)/2;if(rtt<=bestRtt*1.2||t1-bestRttAt>60000){if(rtt<bestRtt||t1-bestRttAt>60000)bestRtt=rtt;bestRttAt=t1;clockOffset=off;}}applyPairedNick(d.pairedNick);render(d);}catch(e){feedback(e.message,true);}finally{refreshInFlight=false;}}
+ function radioPollGate(base){let failures=0,next=0,busy=false;return {async run(task,periodic){if(busy||(periodic&&Date.now()<next))return;busy=true;try{await task();failures=0;next=0;}catch(e){next=Date.now()+Math.min(60000,base*2**Math.min(++failures,5));feedback(e.message,true);}finally{busy=false;}}};}
+ const radioStateGate=radioPollGate(3000),radioAdminGate=radioPollGate(10000);
+ async function refresh(periodic=false){return radioStateGate.run(async()=>{const t0=Date.now(),r=await fetch('/api/radio?clientId='+encodeURIComponent(listenerClientId),{cache:'no-store',credentials:'same-origin'}),t1=Date.now(),d=await readApi(r);if(Number.isFinite(Number(d.serverNow))){const rtt=t1-t0,off=Number(d.serverNow)-(t0+t1)/2;if(rtt<=bestRtt*1.2||t1-bestRttAt>60000){if(rtt<bestRtt||t1-bestRttAt>60000)bestRtt=rtt;bestRttAt=t1;clockOffset=off;}}applyPairedNick(d.pairedNick);render(d);},periodic);}
  let reorderInFlight=false;
  async function reorderSongs(before,order){
   if(reorderInFlight)return;
@@ -318,7 +320,7 @@
  $('radioEarnedSkipBtn')?.addEventListener('click',()=>{if(userEnabled&&state.state?.video_id&&clueSkipBalance>0)useClueSkip('skip',null);});
  form.addEventListener('submit',async e=>{e.preventDefault();const input=$('mennicaRadioUrl'),nickInput=$('mennicaRadioNick'),btn=$('radioAddBtn'),url=input.value.trim(),requestedBy=lockedRadioNick||nickInput.value.trim();if(!lockedRadioNick&&requestedBy.length<2){feedback('Wpisz nick (minimum 2 znaki).',true);nickInput.focus();return;}if(!url){feedback('Wklej link do YouTube.',true);input.focus();return;}btn.disabled=true;feedback('Sprawdzam film YouTube...');try{const r=await fetch('/api/radio',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url,requestedBy,clientId:listenerClientId})}),d=await readApi(r);input.value='';feedback('Dodano do kolejki: '+d.title);await refresh();}catch(e){feedback(e.message,true);}finally{btn.disabled=false;}});
  toggle.addEventListener('click',()=>{const c=dock.classList.toggle('collapsed');if(c){dock.style.removeProperty('width');dock.style.removeProperty('height');}else{applySavedRadioSize();}toggle.textContent=c?'+':'−';toggle.title=c?'Rozwiń radio':'Zwiń radio';toggle.setAttribute('aria-expanded',String(!c));toggle.setAttribute('aria-label',c?'Rozwiń radio':'Zwiń radio');});
- async function refreshAdmin(){try{const r=await fetch('/api/admin/status',{cache:'no-store',credentials:'same-origin'}),d=await readApi(r);const wasDJ=isAdmin;isAdmin=!!d.isDJ;isSiteAdmin=!!d.isAdmin;const setup=$('radioDjPasswordAdmin');if(setup)setup.hidden=!isSiteAdmin;const bansLink=$('radioBansLink');if(bansLink)bansLink.hidden=!isAdmin;if(window.OSRS_AUTH_CHAT&&typeof window.OSRS_AUTH_CHAT.setDJChatAccess==='function')window.OSRS_AUTH_CHAT.setDJChatAccess(isAdmin&&!isSiteAdmin);if(wasDJ!==isAdmin)render(state);}catch(e){feedback(e.message,true);}}
+ async function refreshAdmin(periodic=false){return radioAdminGate.run(async()=>{const r=await fetch('/api/admin/status',{cache:'no-store',credentials:'same-origin'}),d=await readApi(r);const wasDJ=isAdmin;isAdmin=!!d.isDJ;isSiteAdmin=!!d.isAdmin;const setup=$('radioDjPasswordAdmin');if(setup)setup.hidden=!isSiteAdmin;const bansLink=$('radioBansLink');if(bansLink)bansLink.hidden=!isAdmin;if(window.OSRS_AUTH_CHAT&&typeof window.OSRS_AUTH_CHAT.setDJChatAccess==='function')window.OSRS_AUTH_CHAT.setDJChatAccess(isAdmin&&!isSiteAdmin);if(wasDJ!==isAdmin)render(state);},periodic);}
  OSRS_RADIO_AUTH.bindPasswordForm({$,readApi,feedback,refreshAdmin});
  window.addEventListener('resize',layoutDancers,{passive:true});
  paintRadioPower();$('radioChestOpen').disabled=true;$('radioChestHardOpen').disabled=true;
@@ -330,8 +332,8 @@
   }else{refreshAdmin();refresh();}
  }
  if(!document.hidden)refreshVisibleRadio();
- setInterval(()=>{if(!document.hidden||userEnabled)refresh();},3000);
- setInterval(()=>{if(!document.hidden)refreshAdmin();},10000);
+ setInterval(()=>{if(!document.hidden||userEnabled)refresh(true);},3000);
+ setInterval(()=>{if(!document.hidden)refreshAdmin(true);},10000);
  setInterval(()=>{if(userEnabled)reportListenerPresence();},15000);
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshVisibleRadio();});
  setInterval(()=>{OSRS_RADIO_PROGRESS.paint({player,track:state.state,$,fmt});autoAdvance();},250);

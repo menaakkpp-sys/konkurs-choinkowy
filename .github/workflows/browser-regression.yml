@@ -1,7 +1,7 @@
 name: Browser smoke checks
 on:
   push:
-    branches: [refactor/modular-architecture, member-rank-news-ticker]
+    branches: [refactor/modular-architecture, member-rank-news-ticker, optimization/radio-snapshot]
   pull_request:
     branches: [member-rank-news-ticker]
 permissions:
@@ -18,7 +18,10 @@ jobs:
         with:
           node-version: '22'
       - run: npm install --no-save --package-lock=false @playwright/test@1.58.2
-      - run: npx playwright test --grep-invert 'profile independent canvas effects|capture local frontend performance evidence|profile full page without selected canvas modules'
+      - name: Run browser functional tests
+        env:
+          HOME: /root
+        run: npx playwright test --grep-invert 'profile independent canvas effects|capture local frontend performance evidence|profile full page without selected canvas modules'
       - name: Measure modernized frontend in isolation
         run: npx playwright test tests/browser/performance-evidence.spec.mjs --workers=1 --output=modernized-results
       - name: Profile canvas effects in isolation

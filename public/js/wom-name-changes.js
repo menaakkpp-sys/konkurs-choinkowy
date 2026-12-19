@@ -36,11 +36,16 @@
     }).join("");
   }
   async function fetchChanges(url) {
+    if (url === "/api/wom/name-changes" && window.OSRS_PUBLIC_READS) return normalize(await window.OSRS_PUBLIC_READS.get(url));
     const response = await fetch(url, { headers: { "Accept": "application/json" }, cache: "no-store" });
     if (!response.ok) throw new Error("HTTP " + response.status);
     return normalize(await response.json());
   }
+  let loading=false;
   async function load() {
+    if(document.hidden||loading)return;
+    loading=true;
+    try {
     const sources = ["/api/wom/name-changes", "https://api.wiseoldman.net/v2/groups/14406/name-changes?limit=5"];
     let lastError;
     for (const url of sources) {
@@ -49,7 +54,9 @@
     }
     list.innerHTML = '<div class="clan-name-changes-state error">Nie udało się pobrać zmian nicku WOM. Spróbuję ponownie.</div>';
     console.warn("[Mennica] Name changes load failed:", lastError);
+    } finally {loading=false;}
   }
   load();
   window.setInterval(load, 60000);
+  document.addEventListener("visibilitychange",()=>{if(!document.hidden)load();});
 })();

@@ -31,6 +31,8 @@
         const response = await fetch('/api/header-announcements', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ slot, text }) });
         const result = await response.json().catch(() => ({}));
         if (!response.ok || result.success !== true) throw new Error(result.error || 'Nie udalo sie ustawic dialogu.');
+        window.OSRS_PUBLIC_READS?.invalidate('/api/header-announcements');
+        window.dispatchEvent(new Event('mennica-header-announcements-updated'));
         notify('Zapisano dialog kaczki ' + slotNumber + ': ' + result.text);
       }
     },
@@ -106,3 +108,4 @@
     }
   });
 })();
+

@@ -1,7 +1,7 @@
 name: Static regression checks
 on:
   push:
-    branches: [refactor/modular-architecture, member-rank-news-ticker]
+    branches: [refactor/modular-architecture, member-rank-news-ticker, optimization/radio-snapshot]
   pull_request:
     branches: [member-rank-news-ticker]
 permissions:

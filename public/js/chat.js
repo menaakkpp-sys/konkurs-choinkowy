@@ -516,9 +516,10 @@
                         });
                         window.addEventListener('mennica-radio-paired', loadChatMessages);
                     }
-                    loadChatMessages();
+                    if (!document.hidden) loadChatMessages();
                     if (!chatRefreshTimer) {
-                        chatRefreshTimer = window.setInterval(loadChatMessages, 10000);
+                        chatRefreshTimer = window.setInterval(() => { if (!document.hidden) loadChatMessages(); }, 10000);
+                        document.addEventListener('visibilitychange', () => { if (!document.hidden) loadChatMessages(); });
                     }
                     updateChatClock();
                     if (!chatClockTimer) {
@@ -530,3 +531,4 @@
             window.OSRS_AUTH_CHAT = api;
             return api;
         })());
+

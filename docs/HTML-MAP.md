@@ -28,3 +28,5 @@ Shared styles: site.css, osrs-skin.css and responsive-scale.css. Ownership is pr
 - Keep existing deferred scripts deferred.
 - Use tests/static-checks.mjs and browser smoke checks after edits.
 - See docs/MODULES.md, docs/CONTRACTS.md and docs/CSS-EXTRACTIONS.md for cross-module contracts.
+
+- Load `public-reads.js` before public-feed consumers, including deferred Boss Week. It owns no DOM and never caches private/session endpoints.

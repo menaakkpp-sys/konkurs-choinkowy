@@ -33,3 +33,25 @@ Record exact DOM IDs, public globals, event payloads, localStorage keys, endpoin
 
 ## Boss tygodnia
 `#mennicaBoss`, `public/js/boss-week.js`, `public/css/boss-week.css` replace the GE row. `/admin/boss-tygodnia` and `/api/boss-week` are owned by `src/routes/boss-week.mjs`. See docs/BOSS-WEEK.md.
+
+## Radio plugin snapshot (optimization/radio-snapshot)
+`POST /api/radio/plugin/snapshot` aggregates the existing read contracts into a single HTTP request. The JSON body accepts an optional pairing `token` and changed `nick`, boolean `includeTrack` (defaults true), and optional `cursors` object with independent integer cursors `events`, `listenerEvents`, `discordEvents` (-1 initializes to latest; omitted streams are not queried). A status-only client sends `includeTrack:false`. Response version 1 includes `track`, `pairing`, `skip` (each null when not requested/applicable, otherwise {status,data}) and `streams` (requested keys only, each {status,data}). Errors within a stream retain its legacy HTTP status and payload. No cache; pairing token remains in the POST body. Legacy endpoints and mutation authorization are unchanged. Internally the aggregate delegates to existing route handlers without HTTP subrequests; D1 work is not fully unified. Inactive paired listeners avoid the redundant vote query. No deployment implied.
+
+
+## Background polling and public-read sharing (optimization/radio-snapshot)
+`public/js/public-reads.js` loads before all consumers. Its fixed allowlist covers public announcements, WOM name changes/activity proxy, Discord noticeboard/calendar and public Boss Week results only. Each successful JSON response has a per-endpoint freshness interval (announcements 12 s, Discord noticeboard 30 s, calendar/WOM 60 s, Boss Week 15 s active/60 s otherwise). Same-origin tabs use a versioned localStorage record and Web Locks when available; the lock owner rechecks freshness before making a GET. In-flight requests in one tab are coalesced. Explicit manual refresh bypasses cache; a successful announcement command invalidates the record. Unavailable storage/locks fall back to local service; private/authenticated data, radio session state (handled by a separate public-only reader in radio.js), chat and all mutations remain outside the sharing helper. Expired records are never served. The design is best effort where browser locking/storage are unavailable.
+
+Radio D1 hot read: `src/storage/radio-read-schema.mjs` centralizes narrowly scoped missing-table/column repair for radio GET/heartbeat, listener-status reads and change-only writes, and wallet reads. Never retry arbitrary database failures or cache user/session data. The existing radio mutation and moderation initialization paths remain intact.
+
+
+
+Radio browser split: see docs/modules/radio.md for GET scope contracts. The dedicated reader in radio.js shares only the explicitly projected anonymous public state via localStorage, BroadcastChannel and Web Locks. Private wallet, paired nick and individual vote data remain per tab; the old combined URL is supported unchanged. No production deployment.
+
+
+Radio browser POST deduplication: radio-presence.js coordinates successful listener heartbeats per existing browser client ID and radio-telemetry.js coordinates successful playing reports per track identity. Both use bounded Web Locks and short localStorage acknowledgements, with legacy per-tab fallbacks. See docs/modules/radio.md for lifecycle and failure details.
+
+
+Radio telemetry D1: established-schema track-progress POST and current-track/listener-events GETs each execute one SQL statement. The progress upsert atomically checks track identity; lazy repair creates only a specifically missing telemetry table. Snapshot uses those same handlers. See docs/modules/radio.md.
+
+
+Plugin Snapshot D1 read paths: radio-plugin-reads.mjs combines pairing/listener/track lookup and separately revalidates the token and current track inside an atomic SKIP count read. Radio and Discord event feeds repair only missing schema. Snapshot hashes the token once; all existing response sections and legacy routes remain supported. See docs/modules/radio.md for cold-schema and expiry behavior.

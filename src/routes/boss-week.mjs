@@ -55,6 +55,8 @@ export async function handleBoss(request,env,url){
     const hash=await sha256(b.token);
     const pair=await db.prepare('SELECT nick FROM radio_plugin_nicks JOIN radio_plugin_pairings USING(token_hash) WHERE token_hash=?').bind(hash).first();
     if(!pair||key(pair.nick)!==player)return fail('Niepotwierdzona postać',403);
+    if(!state.rosterApprovedAt)return fail('Administrator musi zatwierdzić listę członków.',503);
+    if(!Array.isArray(state.members)||!state.members.includes(player))return fail('Postać nie należy do zatwierdzonego składu.',403);
 
     const active=c&&phase(c,now)==='active'?{id:c.id,title:c.title,phase:'active',goals:c.goals}:null;
     return reply({round:active});
@@ -78,6 +80,8 @@ export async function handleBoss(request,env,url){
     const hash=await sha256(b.token);
     const pair=await db.prepare('SELECT nick FROM radio_plugin_nicks JOIN radio_plugin_pairings USING(token_hash) WHERE token_hash=?').bind(hash).first();
     if(!pair||key(pair.nick)!==player)return fail('Niepotwierdzona postać',403);
+    if(!state.rosterApprovedAt)return fail('Administrator musi zatwierdzić listę członków.',503);
+    if(!Array.isArray(state.members)||!state.members.includes(player))return fail('Postać nie należy do zatwierdzonego składu.',403);
     const write=await db.prepare(`INSERT OR IGNORE INTO bw_log(contest,ts,player,boss,delta,reason,event)
       SELECT ?,?,?,?,1,'RuneLite',? FROM bw_config WHERE id=1 AND rev=? AND EXISTS
       (SELECT 1 FROM radio_plugin_nicks JOIN radio_plugin_pairings USING(token_hash) WHERE token_hash=? AND nick=?)`)
@@ -85,6 +89,15 @@ export async function handleBoss(request,env,url){
     return reply({credited:write.meta.changes===1});
   }
   if(b.rev!==rev)return fail('Dane się zmieniły. Odśwież panel.',409);
+  if(b.action==='approve-roster'){
+    if(!Array.isArray(b.members)||!b.members.length||b.members.length>500)return fail('Nieprawidłowa lista członków.');
+    const members=b.members.map(key);
+    if(members.some(x=>!x)||new Set(members).size!==members.length)return fail('Nieprawidłowe lub powtórzone nicki.');
+    state.members=members.sort();
+    state.rosterApprovedAt=now;
+    const updated=await db.prepare('UPDATE bw_config SET data=?,rev=rev+1 WHERE id=1 AND rev=?').bind(JSON.stringify(state),rev).run();
+    return updated.meta.changes?reply({id:c?.id,approved:members.length}):fail('Odśwież panel',409);
+  }
   let reason=b.action, target=c, delta=0;
   if(b.action==='create'){
     if(state.rounds.some(x=>!x.closed&&x.end>b.start&&b.end>x.start))return fail('Terminy konkursów nakładają się.');

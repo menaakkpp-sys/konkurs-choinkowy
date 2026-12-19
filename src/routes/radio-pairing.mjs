@@ -1,6 +1,19 @@
 import { sha256 } from "../auth.mjs";
 import { ensureChatSessionTable, newChatSession } from "../storage/chat-identity.mjs";
 import { gameNick, ensurePairedNickTables, storePairedNick, pairedNickCookie } from "../storage/radio-paired-nick.mjs";
+import { readWithSchemaRepair } from "../storage/radio-read-schema.mjs";
+import { readPluginPairContext } from "../storage/radio-plugin-reads.mjs";
+const pluginHeaders={"Cache-Control":"no-store"};
+// Internal only: callers validate the original token before hashing it.
+export async function pluginPairStatus(env,tokenHash,nickValue){
+  try{
+    const pairing=await readPluginPairContext(env,tokenHash,Date.now()-45000);
+    if(!pairing)return Response.json({paired:false,active:false},{headers:pluginHeaders});
+    const nick=gameNick(nickValue);
+    if(nick)await readWithSchemaRepair(()=>storePairedNick(env,tokenHash,nick),()=>ensurePairedNickTables(env),/no such table:\s*(?:main\.)?radio_plugin_(?:nicks|revocations)\b/i);
+    return Response.json({paired:true,active:Number(pairing.active)===1,videoId:pairing.video_id||null,startedAt:pairing.started_at||null},{headers:pluginHeaders});
+  }catch(_){return Response.json({paired:false,active:false},{status:500,headers:pluginHeaders});}
+}
 export async function handleRadioPairing(request,env,url){
     // Revocation uses the secret token, never a browser-supplied nickname.
     if (url.pathname === "/api/radio/plugin/pair/revoke" && request.method === "POST") {
@@ -116,22 +129,7 @@ export async function handleRadioPairing(request,env,url){
         if (!/^[A-Za-z0-9_-]{40,60}$/.test(token)) {
           return Response.json({ paired: false, active: false }, { status: 400, headers: { "Cache-Control": "no-store" } });
         }
-        await env.DB.prepare("CREATE TABLE IF NOT EXISTS radio_plugin_pairings (token_hash TEXT PRIMARY KEY, client_id TEXT NOT NULL, created_at INTEGER NOT NULL)").run();
-        const tokenHash=await sha256(token);
-        const pairing = await env.DB.prepare("SELECT client_id FROM radio_plugin_pairings WHERE token_hash = ?").bind(tokenHash).first();
-        if (!pairing) return Response.json({ paired: false, active: false }, { headers: { "Cache-Control": "no-store" } });
-        const nick=gameNick(body.nick);
-        if(nick){await ensurePairedNickTables(env);await storePairedNick(env,tokenHash,nick);}
-        const now = Date.now();
-        await env.DB.prepare("DELETE FROM radio_listeners WHERE last_seen < ?").bind(now - 45000).run();
-        const listener = await env.DB.prepare("SELECT client_id FROM radio_listeners WHERE client_id = ? AND last_seen >= ?").bind(pairing.client_id, now - 45000).first();
-        const current = await env.DB.prepare("SELECT video_id, started_at FROM radio_state WHERE id = 1").first();
-        return Response.json({
-          paired: true,
-          active: !!listener,
-          videoId: current?.video_id || null,
-          startedAt: current?.started_at || null
-        }, { headers: { "Cache-Control": "no-store" } });
+        return await pluginPairStatus(env,await sha256(token),body.nick);
       } catch (err) {
         return Response.json({ paired: false, active: false }, { status: 500, headers: { "Cache-Control": "no-store" } });
       }
@@ -139,3 +137,4 @@ export async function handleRadioPairing(request,env,url){
 
   return null;
 }
+

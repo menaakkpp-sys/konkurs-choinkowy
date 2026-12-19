@@ -4,10 +4,11 @@ import {handleBoss} from '../src/routes/boss-week.mjs';
 
 const token='A'.repeat(43);
 const now=()=>Date.now();
-function fixture({hidden=true,syncAge=0}={}){
+function fixture({hidden=true,syncAge=0,approved=true,members=['player']}={}){
  const time=now();
  const state={
-  members:['player'],
+  members,
+  rosterApprovedAt:approved?time-syncAge:0,
   sync:time-syncAge,
   rounds:[{
    id:'round-1',title:'Boss tygodnia',start:time-60000,end:time+3600000,
@@ -51,12 +52,24 @@ test('paired session can read a hidden active round while public API keeps it hi
  const publicResponse=await handleBoss(new Request(publicUrl),env,publicUrl);
  assert.deepEqual(await publicResponse.json(),{round:null});
 });
-test('paired session rejects a stale administrator roster',async()=>{
+test('approved roster does not expire after 24 hours',async()=>{
  const {env}=fixture({syncAge:86400001});
- const [request,url]=post('/api/boss-week/session',{token,player:'Player',clan:'Mennica',member:true});
- const response=await handleBoss(request,env,url);
- assert.equal(response.status,403);
- assert.match((await response.json()).error,/składu/i);
+ const [request,url]=post('/api/boss-week/session',{token,player:'Player'});
+ assert.equal((await handleBoss(request,env,url)).status,200);
+});
+test('unapproved roster blocks session and KC',async()=>{
+ const {env}=fixture({approved:false});
+ for(const path of ['session','kc']){
+  const [request,url]=post('/api/boss-week/'+path,{token,player:'Player',contest:'round-1',boss:'Scurrius',kc:25,ts:now()});
+  assert.equal((await handleBoss(request,env,url)).status,503);
+ }
+});
+test('nonmember cannot access session or submit KC',async()=>{
+ const {env}=fixture({members:['other']});
+ for(const path of ['session','kc']){
+  const [request,url]=post('/api/boss-week/'+path,{token,player:'Player',contest:'round-1',boss:'Scurrius',kc:25,ts:now()});
+  assert.equal((await handleBoss(request,env,url)).status,403);
+ }
 });
 test('KC submission accepts one paired member event and deduplicates its retry',async()=>{
  const {env}=fixture();

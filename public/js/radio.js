@@ -11,6 +11,7 @@
  if(dock.dataset.radioInitialized==='true')return;
  dock.dataset.radioInitialized='true';
  let player=null,userEnabled=false,isAdmin=false,isSiteAdmin=false,currentVideo='',currentStarted=0,pendingSeek=null,lastDriftCorrectionAt=0,refreshInFlight=false,clockOffset=0,bestRtt=Infinity,bestRttAt=0,state={state:null,queue:[]};
+ const trackTelemetry=OSRS_RADIO_TELEMETRY.create();
  const powerButton=$('radioPowerBtn'),powerIndicator=$('radioPowerIndicator');
  const listenerCount=$('radioListenerCount'),onlineStatus=$('mennicaRadioOnlineStatus');
  const makeRadioId=()=>crypto.randomUUID?crypto.randomUUID():('mr-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2));
@@ -18,7 +19,26 @@
  try{listenerClientId=localStorage.getItem('mennicaRadioListenerId')||'';if(!listenerClientId){listenerClientId=makeRadioId();localStorage.setItem('mennicaRadioListenerId',listenerClientId);}}catch(_){listenerClientId=makeRadioId();}
  const listenerTabId=makeRadioId();
  const listenerTabsKey='mennicaRadioActiveTabs';
- function updateBrowserTabPresence(enabled){return OSRS_RADIO_PRESENCE.updateBrowserTabPresence(enabled,localStorage,listenerTabsKey,listenerTabId,Date.now);}
+ let reportStorage=null,reportLocks=null,radioPageActive=true;
+ try{reportStorage=localStorage;reportLocks=navigator.locks;}catch(_){}
+ const radioPresence=OSRS_RADIO_PRESENCE.create({
+  storage:reportStorage,locks:reportLocks,key:listenerTabsKey,tabId:listenerTabId,clientId:listenerClientId,
+  send:async enabled=>{
+   const r=await fetch('/api/radio/listeners',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({clientId:listenerClientId,enabled}),cache:'no-store',...(typeof AbortSignal!=='undefined'&&typeof AbortSignal.timeout==='function'?{signal:AbortSignal.timeout(10000)}:{})});
+   if(!r.ok)return {ok:false};
+   return {ok:true,count:(await r.json()).count};
+  },
+  beacon:enabled=>{
+   const payload=JSON.stringify({clientId:listenerClientId,enabled});
+   try{if(navigator.sendBeacon?.('/api/radio/listeners',new Blob([payload],{type:'application/json'})))return;}catch(_){}
+   fetch('/api/radio/listeners',{method:'POST',headers:{'Content-Type':'application/json'},body:payload,keepalive:true}).catch(()=>{});
+  },
+  onCount:count=>paintListenerStatus(count)
+ });
+ const sendTrackProgress=OSRS_RADIO_TELEMETRY.createSharedSend({
+  storage:reportStorage,locks:reportLocks,key:'mennica-radio-progress:v1:'+listenerClientId,tabId:listenerTabId,fetcher:(...args)=>fetch(...args),
+  canSend:sample=>radioPageActive&&userEnabled&&!pendingSeek&&state.state?.video_id===sample.videoId&&Number(state.state.started_at)===sample.startedAt&&currentVideo===sample.videoId&&currentStarted===sample.startedAt&&(sample.playing?player?.getPlayerState()===YT.PlayerState.PLAYING:player?.getPlayerState()!==YT.PlayerState.PLAYING&&allowRadioPauseTelemetry())
+ });
  const pairing=OSRS_RADIO_PAIRING.create({isEnabled:()=>userEnabled,listenerClientId,readApi:r=>readApi(r),feedback:(...args)=>feedback(...args)});
  const confirmPendingPair=()=>pairing.confirmPendingPair();
  let lockedRadioNick='';
@@ -190,18 +210,19 @@
   layoutDancers();
  }
 
- function paintListenerStatus(count){const n=Math.max(0,Number(count)||0);if(listenerCount)listenerCount.textContent=String(n);paintDancers(n);if(onlineStatus){const online=n>0;onlineStatus.textContent=online?'Radio Online':'Radio Offline';onlineStatus.dataset.state=online?'online':'offline';onlineStatus.setAttribute('aria-label',online?'Radio online — aktywni słuchacze: '+n:'Radio offline — brak aktywnych słuchaczy');}} async function reportListenerPresence(){try{const browserEnabled=updateBrowserTabPresence(userEnabled);const r=await fetch('/api/radio/listeners',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({clientId:listenerClientId,enabled:browserEnabled}),cache:'no-store'});if(!r.ok)return false;const d=await r.json();paintListenerStatus(d.count);return true;}catch(_){return false;}}
- function releaseRadioTabPresence(){
-  const browserEnabled=updateBrowserTabPresence(false);
-  const payload=JSON.stringify({clientId:listenerClientId,enabled:browserEnabled});
-  try{
-   if(navigator.sendBeacon){navigator.sendBeacon('/api/radio/listeners',new Blob([payload],{type:'application/json'}));}
-   else{fetch('/api/radio/listeners',{method:'POST',headers:{'Content-Type':'application/json'},body:payload,keepalive:true}).catch(()=>{});}
-  }catch(_){}
- }
+ function paintListenerStatus(count){const n=Math.max(0,Number(count)||0);if(listenerCount)listenerCount.textContent=String(n);paintDancers(n);if(onlineStatus){const online=n>0;onlineStatus.textContent=online?'Radio Online':'Radio Offline';onlineStatus.dataset.state=online?'online':'offline';onlineStatus.setAttribute('aria-label',online?'Radio online — aktywni słuchacze: '+n:'Radio offline — brak aktywnych słuchaczy');}} function reportListenerPresence(){return radioPageActive?radioPresence.report(userEnabled):Promise.resolve(false);}
+ function releaseRadioTabPresence(){radioPageActive=false;trackTelemetry.reset();radioPresence.release();}
  window.addEventListener('pagehide',releaseRadioTabPresence);
- window.addEventListener('pageshow',()=>{reportListenerPresence();});
- function setRadioEnabled(enabled){userEnabled=!!enabled;paintRadioPower();reportListenerPresence();if(!player)return;if(!userEnabled){try{player.pauseVideo();}catch(_){}return;}if(!state.state?.video_id)return;try{const loadedId=player.getVideoData&&player.getVideoData().video_id;if(loadedId!==state.state.video_id||currentVideo!==state.state.video_id||currentStarted!==Number(state.state.started_at)){startTrack(state.state);return;}const target=expectedPosition();const current=player.getCurrentTime?player.getCurrentTime():0;if(Number.isFinite(current)&&Math.abs(current-target)>1.5){lastDriftCorrectionAt=Date.now();player.seekTo(target,true);}player.playVideo();}catch(_){startTrack(state.state);}}
+ window.addEventListener('pageshow',()=>{radioPageActive=true;if(!document.hidden||userEnabled)reportListenerPresence();});
+ function allowRadioPauseTelemetry(){
+  return Number(listenerCount?.textContent||0)<=1&&!radioPresence.hasOther();
+ }
+ function reportTrackProgress(){
+  const t=state.state;
+  if(!radioPageActive||!t||pendingSeek||currentVideo!==t.video_id||currentStarted!==Number(t.started_at))return;
+  trackTelemetry.report({player,track:t,enabled:userEnabled,allowPause:allowRadioPauseTelemetry,playingState:()=>YT.PlayerState.PLAYING,send:sendTrackProgress});
+ }
+ function setRadioEnabled(enabled){userEnabled=!!enabled;if(!userEnabled)trackTelemetry.reset();paintRadioPower();reportListenerPresence();if(!player)return;if(!userEnabled){try{player.pauseVideo();}catch(_){}return;}if(!state.state?.video_id)return;try{const loadedId=player.getVideoData&&player.getVideoData().video_id;if(loadedId!==state.state.video_id||currentVideo!==state.state.video_id||currentStarted!==Number(state.state.started_at)){startTrack(state.state);return;}const target=expectedPosition();const current=player.getCurrentTime?player.getCurrentTime():0;if(Number.isFinite(current)&&Math.abs(current-target)>1.5){lastDriftCorrectionAt=Date.now();player.seekTo(target,true);}player.playVideo();}catch(_){startTrack(state.state);}}
  paintRadioPower();
  // Obie skrzynie korzystają z tego samego losowania Workera i wspólnego salda skipów.
  const chestBalance=$('radioChestSkipBalance'),chestHardBalance=$('radioChestHardSkipBalance');
@@ -225,6 +246,7 @@
     chestResult?.classList.remove('is-visible','is-win');if(d.won)chestResult?.classList.add('is-win');
     chestResult?.setAttribute('aria-hidden','false');chestOpen.classList.remove('is-opening');void chestOpen.offsetWidth;chestOpen.classList.add('is-opening');
     void chestResult?.offsetWidth;chestResult?.classList.add('is-visible');
+    await refresh();
    }catch(err){feedback(err.message,true);}
    finally{drawInFlight=false;}
   });
@@ -259,7 +281,97 @@
    $('radioTime').textContent='--:-- / --:--';$('radioProgress').style.width='0%';
   }
  }
- async function refresh(){if(refreshInFlight)return;refreshInFlight=true;try{const t0=Date.now(),r=await fetch('/api/radio?clientId='+encodeURIComponent(listenerClientId),{cache:'no-store',credentials:'same-origin'}),t1=Date.now(),d=await readApi(r);if(Number.isFinite(Number(d.serverNow))){const rtt=t1-t0,off=Number(d.serverNow)-(t0+t1)/2;if(rtt<=bestRtt*1.2||t1-bestRttAt>60000){if(rtt<bestRtt||t1-bestRttAt>60000)bestRtt=rtt;bestRttAt=t1;clockOffset=off;}}applyPairedNick(d.pairedNick);render(d);}catch(e){feedback(e.message,true);}finally{refreshInFlight=false;}}
+ function radioPollInterval(enabled,snapshot){return enabled||snapshot?.state?.video_id||snapshot?.queue?.length?3000:15000;}
+ function radioAdminPollInterval(dj,admin){return dj||admin?10000:60000;}
+ function radioPollGate(base){let failures=0,next=0,busy=false;return {async run(task,periodic){if(busy||(periodic&&Date.now()<next))return;busy=true;try{await task();failures=0;next=0;}catch(e){next=Date.now()+Math.min(60000,base*2**Math.min(++failures,5));feedback(e.message,true);}finally{busy=false;}}};}
+ const radioStateGate=radioPollGate(3000),radioAdminGate=radioPollGate(10000);
+ // Public radio snapshots are safe to share; all identity and vote ownership
+ // stays in this reader instance. The lock exists only during a GET.
+ function createRadioStateReader({clientId,fetcher,decode,now=Date.now,storage,locks,channel,onPublic=()=>{}}){
+  const key='mennica-radio-public:v1',ttl=3000,privateTtl=15000;
+  let shared=!!(storage&&locks?.request&&channel),legacy=false,privateData=null,privateAt=0,privateSignature='',hasRead=false;
+  const trackKey=t=>t?.video_id?t.video_id+':'+Number(t.started_at):null;
+  const scalar=(o,keys)=>Object.fromEntries(keys.map(k=>{
+   const v=o[k];if(v!==null&&typeof v!=='string'&&typeof v!=='number')throw Error('Nieprawidłowy stan radia.');
+   return [k,v];
+  }));
+  function publicOnly(d){
+   if(d?.scope!=='public'||!Array.isArray(d.queue)||d.queue.length>30||!Number.isFinite(d.serverNow)||!Number.isFinite(d.listenerCount)||!Number.isFinite(d.skipVoteCount))throw Error('Nieprawidłowy publiczny stan radia.');
+   return {scope:'public',state:d.state===null?null:scalar(d.state,['current_queue_id','video_id','started_at','title','thumbnail_url','requested_by']),queue:d.queue.map(q=>scalar(q,['id','videoId','title','thumbnailUrl','requestedBy','createdAt','skipVoteCount'])),listenerCount:d.listenerCount,skipVoteCount:d.skipVoteCount,serverNow:d.serverNow};
+  }
+  function validRecord(record){
+   if(!record||!Number.isFinite(record.t0)||!Number.isFinite(record.t1)||record.t1<record.t0||now()-record.t0<0||now()-record.t0>=ttl)return null;
+   try{return {data:publicOnly(record.data),t0:record.t0,t1:record.t1};}catch(_){return null;}
+  }
+  if(channel)channel.onmessage=e=>{if(shared&&!legacy&&validRecord(e.data))onPublic();};
+  function cached(){
+   try{return validRecord(JSON.parse(storage.getItem(key)||'null'));}catch(_){shared=false;return null;}
+  }
+  async function get(url,credentials){
+   const t0=now();
+   const r=await fetcher(url,{cache:'no-store',credentials,signal:AbortSignal.timeout(10000)});
+   const t1=now(),data=await decode(r);
+   return {data,t0,t1};
+  }
+  const client='clientId='+encodeURIComponent(clientId);
+  const old=()=>get('/api/radio?'+client,'same-origin');
+  async function publicRead(force){
+   let entered=false;
+   const load=async()=>{
+    entered=true;
+    const existing=cached();
+    if(!force&&existing)return existing;
+    const response=await get('/api/radio?scope=public','omit');
+    if(response.data?.scope!=='public'){legacy=true;return null;}
+    const record={...response,data:publicOnly(response.data)};
+    // Share only the explicit allowlist, including original RTT timestamps.
+    if(shared){
+     try{storage.setItem(key,JSON.stringify(record));channel.postMessage(record);}
+     catch(_){shared=false;}
+    }
+    return record;
+   };
+   try{return await locks.request(key,{mode:'exclusive',signal:AbortSignal.timeout(12000)},load);}
+   catch(error){if(entered)throw error;shared=false;return null;}
+  }
+  function signature(d){return JSON.stringify([trackKey(d.state),d.skipVoteCount,d.queue.map(q=>[q.id,q.skipVoteCount])]);}
+  async function read({force=false}={}){
+   if(!shared||legacy)return old();
+   const record=await publicRead(force&&hasRead);
+   if(!record)return old();
+   const d=record.data,sig=signature(d);
+   if(!privateData||force||now()-privateAt>=privateTtl||privateSignature!==sig){
+    try{
+     const response=await get('/api/radio?scope=private&'+client,'same-origin'),p=response.data;
+     if(p?.scope!=='private'){legacy=true;return old();}
+     if(!Array.isArray(p.queueVotedIds)||!['clueSkipBalance','clueStandardSkipBalance','clueHardSkipBalance'].every(k=>Number.isFinite(p[k]))||typeof p.skipVotedByMe!=='boolean')throw Error('Nieprawidłowy prywatny stan radia.');
+     // A track may advance between the two independent GETs. Never attach a
+     // vote to a different song; the combined endpoint is the safe fallback.
+     if(p.trackKey!==trackKey(d.state)){privateData=null;return old();}
+     privateData=p;privateAt=now();privateSignature=sig;
+    }catch(_){privateData=null;return old();}
+   }
+   hasRead=true;
+   const p=privateData,voted=new Set(p.queueVotedIds);
+   return {...record,data:{...d,queue:d.queue.map(q=>({...q,skipVotedByMe:Number(voted.has(q.id))})),skipVotedByMe:p.skipVotedByMe,clueSkipBalance:p.clueSkipBalance,clueStandardSkipBalance:p.clueStandardSkipBalance,clueHardSkipBalance:p.clueHardSkipBalance,pairedNick:p.pairedNick}};
+  }
+  return {read};
+ }
+ let radioStorage=null,radioLocks=null,radioChannel=null;
+ try{radioStorage=localStorage;radioLocks=navigator.locks;if(radioStorage&&radioLocks&&typeof BroadcastChannel==='function')radioChannel=new BroadcastChannel('mennica-radio-public:v1');}catch(_){}
+ const radioReads=createRadioStateReader({clientId:listenerClientId,fetcher:(...args)=>fetch(...args),decode:readApi,storage:radioStorage,locks:radioLocks,channel:radioChannel,onPublic:()=>{if(!document.hidden||userEnabled)refresh(true);}});
+ let refreshRequested=false;
+ async function refresh(periodic=false){
+  if(refreshInFlight){if(!periodic)refreshRequested=true;return;}
+  refreshInFlight=true;
+  try{
+   return await radioStateGate.run(async()=>{
+    const {t0,t1,data:d}=await radioReads.read({force:!periodic});
+    if(Number.isFinite(Number(d.serverNow))){const rtt=t1-t0,off=Number(d.serverNow)-(t0+t1)/2;if(rtt<=bestRtt*1.2||t1-bestRttAt>60000){if(rtt<bestRtt||t1-bestRttAt>60000)bestRtt=rtt;bestRttAt=t1;clockOffset=off;}}
+    applyPairedNick(d.pairedNick);render(d);
+   },periodic);
+  }finally{refreshInFlight=false;if(refreshRequested){refreshRequested=false;await refresh();}}
+ }
  let reorderInFlight=false;
  async function reorderSongs(before,order){
   if(reorderInFlight)return;
@@ -272,23 +384,23 @@
  async function removeSong(id){if(!confirm('Usunąć ten utwór z kolejki?'))return;try{const r=await fetch('/api/radio/admin',{method:'DELETE',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({id})}),d=await readApi(r);feedback('Usunięto utwór z kolejki.');await refresh();}catch(e){feedback(e.message,true);}}
  async function banTrack(videoId,title){if(!isAdmin||!videoId)return;const label=String(title||'ten utwór');if(!confirm('Czy na pewno zbanować "'+label+'"? Utwór zostanie usunięty z radia i nie będzie można go ponownie dodać, dopóki go nie odbanujesz.'))return;try{const r=await fetch('/api/radio/admin',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'ban-track',videoId})});await readApi(r);feedback('Utwór został zbanowany.');await refresh();}catch(e){feedback(e.message,true);await refresh();}}
  async function removeCurrentSong(){if(!isAdmin||!state.state?.video_id)return;if(!confirm('Usunąć aktualnie odtwarzany utwór i przejść do następnego?'))return;try{const r=await fetch('/api/radio/admin',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'remove-current'})});await readApi(r);feedback('Aktualny utwór usunięty.');await refresh();}catch(e){feedback(e.message,true);await refresh();}}
- let advanceInFlight=false,advanceKey='',advanceRetryAt=0,advanceConfirmed=false;
+ let advanceInFlight=false,advanceKey='',advanceRetryAt=0,advanceConfirmed=false,advanceFailures=0;
  async function autoAdvance(){
   const track=state.state;
   if(!window.YT?.PlayerState||!OSRS_RADIO_PLAYBACK.ended({player,userEnabled,track,currentVideo,currentStarted,endedState:YT.PlayerState.ENDED,playingState:YT.PlayerState.PLAYING}))return;
   const videoId=track.video_id,startedAt=Number(track.started_at),key=videoId+':'+startedAt;
-  if(advanceKey!==key){advanceKey=key;advanceRetryAt=0;advanceConfirmed=false;}
+  if(advanceKey!==key){advanceKey=key;advanceRetryAt=0;advanceConfirmed=false;advanceFailures=0;}
   if(advanceInFlight||advanceConfirmed||Date.now()<advanceRetryAt)return;
-  advanceInFlight=true;advanceRetryAt=Date.now()+1000;
+  advanceInFlight=true;
   try{
    const r=await fetch('/api/radio/advance',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({videoId,startedAt}),signal:AbortSignal.timeout(10000)});
    const d=await r.json();
    if((r.ok&&d.success)||(r.status===409&&d.stale)){if(advanceKey===key)advanceConfirmed=true;}
    else throw Error(d.error||'Nie udało się przełączyć utworu.');
-  }catch(e){console.warn('Radio advance retry:',e.message);}
-  finally{advanceInFlight=false;await refresh();}
+  }catch(e){if(advanceKey===key){advanceRetryAt=Date.now()+Math.min(30000,1000*2**Math.min(advanceFailures++,5));}console.warn('Radio advance retry:',e.message);}
+  finally{try{if(advanceKey===key&&advanceConfirmed)await refresh();}finally{advanceInFlight=false;}}
  }
- window.onYouTubeIframeAPIReady=function(){player=new YT.Player('radioYoutubePlayer',{width:'200',height:'113',videoId:'',playerVars:{playsinline:1,rel:0,controls:0,disablekb:1,fs:0,iv_load_policy:3},events:{onReady:()=>{player.setVolume(Number($('radioVolume').value));if(userEnabled&&state.state?.video_id){const loadedId=player.getVideoData&&player.getVideoData().video_id;if(loadedId!==state.state.video_id)startTrack(state.state);}else{ $('radioYoutubePlayer')?.parentElement?.classList.add('is-empty');try{player.stopVideo();player.clearVideo();}catch(_){}}},onStateChange:e=>{if(e.data===YT.PlayerState.PLAYING){if(pendingSeek&&player&&player.getVideoData&&player.getVideoData().video_id===pendingSeek.videoId){pendingSeek=null;setTimeout(()=>syncPlayback(true),400);}else if(!pendingSeek)setTimeout(()=>syncPlayback(true),400);}if(e.data===YT.PlayerState.ENDED)autoAdvance();},onError:()=>feedback('Nie można odtworzyć tego filmu. Spróbuj innego linku.',true)}});};
+ window.onYouTubeIframeAPIReady=function(){player=new YT.Player('radioYoutubePlayer',{width:'200',height:'113',videoId:'',playerVars:{playsinline:1,rel:0,controls:0,disablekb:1,fs:0,iv_load_policy:3},events:{onReady:()=>{player.setVolume(Number($('radioVolume').value));if(userEnabled&&state.state?.video_id){const loadedId=player.getVideoData&&player.getVideoData().video_id;if(loadedId!==state.state.video_id)startTrack(state.state);}else{ $('radioYoutubePlayer')?.parentElement?.classList.add('is-empty');try{player.stopVideo();player.clearVideo();}catch(_){}}},onStateChange:e=>{if(e.data===YT.PlayerState.PLAYING){if(pendingSeek&&player&&player.getVideoData&&player.getVideoData().video_id===pendingSeek.videoId){pendingSeek=null;setTimeout(()=>syncPlayback(true),400);}else if(!pendingSeek)setTimeout(()=>syncPlayback(true),400);}reportTrackProgress();if(e.data===YT.PlayerState.ENDED)autoAdvance();},onError:()=>feedback('Nie można odtworzyć tego filmu. Spróbuj innego linku.',true)}});};
   $('radioVolume').addEventListener('input',e=>{const volume=Number(e.target.value);$('radioVolumeValue').textContent=volume+'%';if(player)player.setVolume(volume);});
  async function voteQueueSong(queueId){try{const r=await fetch('/api/radio/queue-skip',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({clientId:listenerClientId,queueId})}),d=await readApi(r);feedback(d.removed?'Wszyscy słuchacze zagłosowali — utwór usunięty z kolejki.':'Głos oddany: '+d.votes+'/'+d.listeners);await refresh();}catch(e){feedback(e.message,true);await refresh();}}
  async function useClueSkip(action,queueId){
@@ -304,11 +416,40 @@
  $('radioEarnedSkipBtn')?.addEventListener('click',()=>{if(userEnabled&&state.state?.video_id&&clueSkipBalance>0)useClueSkip('skip',null);});
  form.addEventListener('submit',async e=>{e.preventDefault();const input=$('mennicaRadioUrl'),nickInput=$('mennicaRadioNick'),btn=$('radioAddBtn'),url=input.value.trim(),requestedBy=lockedRadioNick||nickInput.value.trim();if(!lockedRadioNick&&requestedBy.length<2){feedback('Wpisz nick (minimum 2 znaki).',true);nickInput.focus();return;}if(!url){feedback('Wklej link do YouTube.',true);input.focus();return;}btn.disabled=true;feedback('Sprawdzam film YouTube...');try{const r=await fetch('/api/radio',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url,requestedBy,clientId:listenerClientId})}),d=await readApi(r);input.value='';feedback('Dodano do kolejki: '+d.title);await refresh();}catch(e){feedback(e.message,true);}finally{btn.disabled=false;}});
  toggle.addEventListener('click',()=>{const c=dock.classList.toggle('collapsed');if(c){dock.style.removeProperty('width');dock.style.removeProperty('height');}else{applySavedRadioSize();}toggle.textContent=c?'+':'−';toggle.title=c?'Rozwiń radio':'Zwiń radio';toggle.setAttribute('aria-expanded',String(!c));toggle.setAttribute('aria-label',c?'Rozwiń radio':'Zwiń radio');});
- async function refreshAdmin(){try{const r=await fetch('/api/admin/status',{cache:'no-store',credentials:'same-origin'}),d=await readApi(r);const wasDJ=isAdmin;isAdmin=!!d.isDJ;isSiteAdmin=!!d.isAdmin;const setup=$('radioDjPasswordAdmin');if(setup)setup.hidden=!isSiteAdmin;const bansLink=$('radioBansLink');if(bansLink)bansLink.hidden=!isAdmin;if(window.OSRS_AUTH_CHAT&&typeof window.OSRS_AUTH_CHAT.setDJChatAccess==='function')window.OSRS_AUTH_CHAT.setDJChatAccess(isAdmin&&!isSiteAdmin);if(wasDJ!==isAdmin)render(state);}catch(e){feedback(e.message,true);}}
+ async function refreshAdmin(periodic=false){return radioAdminGate.run(async()=>{const r=await fetch('/api/admin/status',{cache:'no-store',credentials:'same-origin'}),d=await readApi(r);const wasDJ=isAdmin;isAdmin=!!d.isDJ;isSiteAdmin=!!d.isAdmin;const setup=$('radioDjPasswordAdmin');if(setup)setup.hidden=!isSiteAdmin;const bansLink=$('radioBansLink');if(bansLink)bansLink.hidden=!isAdmin;if(window.OSRS_AUTH_CHAT&&typeof window.OSRS_AUTH_CHAT.setDJChatAccess==='function')window.OSRS_AUTH_CHAT.setDJChatAccess(isAdmin&&!isSiteAdmin);if(wasDJ!==isAdmin)render(state);},periodic);}
  OSRS_RADIO_AUTH.bindPasswordForm({$,readApi,feedback,refreshAdmin});
  window.addEventListener('resize',layoutDancers,{passive:true});
- paintRadioPower();reportListenerPresence();$('radioChestOpen').disabled=true;$('radioChestHardOpen').disabled=true;refreshClueBalance().then(()=>refreshAdmin().then(refresh));setInterval(refresh,3000);setInterval(refreshAdmin,10000);setInterval(reportListenerPresence,15000);
+ paintRadioPower();$('radioChestOpen').disabled=true;$('radioChestHardOpen').disabled=true;
+ let initialRadioRead=false;
+ function refreshVisibleRadio(){
+  if(!initialRadioRead){
+   initialRadioRead=true;reportListenerPresence();
+   refreshClueBalance().then(()=>refreshAdmin().then(refresh));
+  }else{refreshAdmin();refresh();}
+ }
+ if(!document.hidden)refreshVisibleRadio();
+ // Idle observers need fewer network reads; playback and active queues retain 3s cadence.
+ let lastRadioPollAt=Date.now();
+ setInterval(()=>{
+  if(document.hidden&&!userEnabled)return;
+  const now=Date.now(),interval=radioPollInterval(userEnabled,state);
+  if(now-lastRadioPollAt<interval)return;
+  lastRadioPollAt=now;refresh(true);
+ },3000);
+ let lastAdminPollAt=Date.now();
+ setInterval(()=>{
+  if(document.hidden)return;
+  const now=Date.now();
+  if(now-lastAdminPollAt<radioAdminPollInterval(isAdmin,isSiteAdmin))return;
+  lastAdminPollAt=now;refreshAdmin(true);
+ },10000);
+ setInterval(()=>{if(userEnabled)reportListenerPresence();},15000);
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshVisibleRadio();});
  setInterval(()=>{OSRS_RADIO_PROGRESS.paint({player,track:state.state,$,fmt});autoAdvance();},250);
  setInterval(()=>syncPlayback(),2000);
- setInterval(()=>OSRS_RADIO_TELEMETRY.report({player,track:state.state,playingState:()=>YT.PlayerState.PLAYING,send:fetch}),1000);
+ setInterval(reportTrackProgress,1000);
 })();
+
+
+
+

@@ -10,6 +10,8 @@ const flush = () => new Promise(resolve => setImmediate(resolve));
 function fixture() {
   const elements = new Map();
   const events = new Map();
+  const documentEvents = new Map();
+  const intervals = new Map();
   const requests = [];
   const toasts = [];
   let nick = null;
@@ -29,7 +31,11 @@ function fixture() {
   }
   const context = {
     console, Response, CustomEvent, Event,
-    document: { getElementById: element },
+    document: {
+      getElementById: element, hidden: false,
+      addEventListener(name, callback) { documentEvents.set(name, callback); },
+      dispatchEvent(event) { documentEvents.get(event.type)?.(event); }
+    },
     OSRS_CORE: {
       escapeHtml: text => String(text).replace(/</g, '&lt;').replace(/>/g, '&gt;'),
       stripPolishDiacritics: text => text,
@@ -56,13 +62,13 @@ function fixture() {
       OSRS_CLAN_RANKS: { set: (node, name, display) => { node.textContent = display; node.rankName = name; }, html: (name, display) => display },
       addEventListener(name, callback) { events.set(name, callback); },
       dispatchEvent(event) { events.get(event.type)?.(event); },
-      setInterval() { return 1; }
+      setInterval(callback, delay) { intervals.set(delay, callback); return intervals.size; }
     }
   };
   vm.runInNewContext(commands, context); vm.runInNewContext(source, context);
   context.window.OSRS_AUTH_CHAT.init();
   return {
-    element, requests, toasts, context,
+    element, requests, toasts, context, intervals,
     async setNick(value) { nick = value; context.window.dispatchEvent(new Event('mennica-radio-paired')); await flush(); },
     async send(content) { element('chatInput').value = content; await context.window.sendChatMessage({ preventDefault() {} }); },
     messagePosts() { return requests.filter(r => r.path === '/api/chat' && r.method === 'POST'); }
@@ -118,4 +124,24 @@ test('pairing switches the prompt safely, uses shared rank renderer, and keeps a
   assert.equal(f.element('chatRoleLoginBtn').hidden, true);
   await f.send('guest-password');
   assert.equal(f.messagePosts().length, 3);
+});
+
+
+test('chat suspends routine history requests while hidden and refreshes on visibility', async () => {
+  const f = fixture();
+  await flush();
+  const reads = () => f.requests.filter(r => r.path === '/api/chat' && r.method === 'GET').length;
+  const initial = reads();
+  f.context.document.hidden = true;
+  f.intervals.get(10000)();
+  f.context.document.dispatchEvent(new Event('visibilitychange'));
+  await flush();
+  assert.equal(reads(), initial);
+  f.context.document.hidden = false;
+  f.context.document.dispatchEvent(new Event('visibilitychange'));
+  await flush();
+  assert.equal(reads(), initial + 1);
+  f.intervals.get(10000)();
+  await flush();
+  assert.equal(reads(), initial + 2);
 });

@@ -1,3 +1,4 @@
+import { readWithSchemaRepair, readListenerStatus, updateListenerStatus } from "../storage/radio-read-schema.mjs";
 export async function handleRadioListeners(request,env,url){
     // Mennica Radio: obecność słuchaczy (heartbeat); wpis wygasa po 45 sekundach.
     if (url.pathname === "/api/radio/listeners" && request.method === "POST") {
@@ -16,20 +17,34 @@ export async function handleRadioListeners(request,env,url){
           await env.DB.prepare("DELETE FROM radio_listeners WHERE client_id = ?").bind(clientId).run();
         }
         await env.DB.prepare("DELETE FROM radio_listeners WHERE last_seen < ?").bind(now - 45000).run();
-        const row = await env.DB.prepare("SELECT COUNT(*) AS count FROM radio_listeners WHERE last_seen >= ?").bind(now - 45000).first();
+        let row;
+        try {
+          row = await env.DB.prepare("SELECT COUNT(*) AS count, (SELECT has_listeners FROM radio_listener_status WHERE id = 1) AS has_listeners FROM radio_listeners WHERE last_seen >= ?").bind(now - 45000).first();
+        } catch (error) {
+          if (!/no such table:\s*(?:main\.)?radio_listener_status\b/i.test(String(error?.message || error))) throw error;
+          row = await env.DB.prepare("SELECT COUNT(*) AS count FROM radio_listeners WHERE last_seen >= ?").bind(now - 45000).first();
+        }
         const count = Number(row?.count || 0);
 
         // Mennica Radio RuneLite: publikuj tylko anonimowe komunikaty o progach liczby słuchaczy.
-        await env.DB.prepare("CREATE TABLE IF NOT EXISTS radio_plugin_events (id INTEGER PRIMARY KEY AUTOINCREMENT, message TEXT NOT NULL, created_at INTEGER NOT NULL)").run();
-        await env.DB.prepare("CREATE TABLE IF NOT EXISTS radio_plugin_status (id INTEGER PRIMARY KEY CHECK(id = 1), listener_count INTEGER NOT NULL DEFAULT 0)").run();
-        await env.DB.prepare("CREATE TABLE IF NOT EXISTS radio_plugin_listener_events (id INTEGER PRIMARY KEY AUTOINCREMENT, message TEXT NOT NULL, created_at INTEGER NOT NULL)").run();
-        await env.DB.prepare("INSERT OR IGNORE INTO radio_plugin_status (id, listener_count) VALUES (1, 0)").run();
-        const pluginStatus = await env.DB.prepare("SELECT listener_count FROM radio_plugin_status WHERE id = 1").first();
+        const readPluginStatus = () => env.DB.prepare("SELECT listener_count FROM radio_plugin_status WHERE id = 1").first();
+        let pluginTablesInitialized = false;
+        const initPluginTables = async () => {
+          if (pluginTablesInitialized) return;
+          await env.DB.prepare("CREATE TABLE IF NOT EXISTS radio_plugin_events (id INTEGER PRIMARY KEY AUTOINCREMENT, message TEXT NOT NULL, created_at INTEGER NOT NULL)").run();
+          await env.DB.prepare("CREATE TABLE IF NOT EXISTS radio_plugin_status (id INTEGER PRIMARY KEY CHECK(id = 1), listener_count INTEGER NOT NULL DEFAULT 0)").run();
+          await env.DB.prepare("CREATE TABLE IF NOT EXISTS radio_plugin_listener_events (id INTEGER PRIMARY KEY AUTOINCREMENT, message TEXT NOT NULL, created_at INTEGER NOT NULL)").run();
+          await env.DB.prepare("INSERT OR IGNORE INTO radio_plugin_status (id, listener_count) VALUES (1, 0)").run();
+          pluginTablesInitialized = true;
+        };
+        let pluginStatus = await readWithSchemaRepair(readPluginStatus, initPluginTables, /no such table:\s*radio_plugin_status\b/i);
+        if (!pluginStatus) { await initPluginTables(); pluginStatus = await readPluginStatus(); }
         const previousPluginCount = Number(pluginStatus?.listener_count || 0);
         // Listener-count announcements are capped at 50, while the website keeps its real count.
         const announcedCount = Math.min(count, 50);
         const previousAnnouncedCount = Math.min(previousPluginCount, 50);
         if (announcedCount !== previousAnnouncedCount) {
+          await initPluginTables();
           // Warunkowy update ogranicza ryzyko zdublowania komunikatu przy równoległych heartbeat'ach.
           const statusChanged = await env.DB.prepare(
             "UPDATE radio_plugin_status SET listener_count = ? WHERE id = 1 AND listener_count = ?"
@@ -71,9 +86,7 @@ export async function handleRadioListeners(request,env,url){
           }
         }
 
-        await env.DB.prepare("CREATE TABLE IF NOT EXISTS radio_listener_status (id INTEGER PRIMARY KEY CHECK(id = 1), has_listeners INTEGER NOT NULL DEFAULT 1)").run();
-        await env.DB.prepare("INSERT OR IGNORE INTO radio_listener_status (id, has_listeners) VALUES (1, 1)").run();
-        const previous = await env.DB.prepare("SELECT has_listeners FROM radio_listener_status WHERE id = 1").first();
+        const previous = row?.has_listeners == null ? await readListenerStatus(env) : {has_listeners:row.has_listeners};
         if (count === 0 && Number(previous?.has_listeners ?? 1) === 1) {
           await env.DB.batch([
             env.DB.prepare("DELETE FROM radio_queue"),
@@ -82,7 +95,7 @@ export async function handleRadioListeners(request,env,url){
           await env.DB.prepare("DELETE FROM radio_skip_votes").run().catch(() => {});
           await env.DB.prepare("DELETE FROM radio_queue_skip_votes").run().catch(() => {});
         }
-        await env.DB.prepare("UPDATE radio_listener_status SET has_listeners = ? WHERE id = 1").bind(count > 0 ? 1 : 0).run();
+        await updateListenerStatus(env, previous, count);
         return Response.json({ success: true, count }, { headers: { "Cache-Control": "no-store" } });
       } catch (err) {
         return Response.json({ error: "Nie udało się zaktualizować licznika słuchaczy: " + err.message }, { status: 500 });

@@ -39,3 +39,4 @@ for(const retired of ['/js/clan-coffer.js','/css/clan-coffer.css','id="clanCoffe
   assert.ok(!html.includes(retired),'Retired coffer must not be reintroduced: '+retired);
 }
 for(const consumer of ['/js/clan-roster.js','/js/wom-activity.js','/js/wom-name-changes.js','/js/wom-leaderboard.js','/js/clan-achievements.js','/js/boss-week.js','/js/radio-queue.js','/js/radio-track.js','/js/chat.js'])before('/js/clan-ranks.js',consumer);
+for(const consumer of ['/js/header-actors.js','/js/wom-name-changes.js','/js/wom-activity.js','/js/discord-calendar.js','/js/discord-event-board.js','/js/boss-week.js'])before('/js/public-reads.js',consumer);

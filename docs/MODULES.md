@@ -52,3 +52,6 @@ Radio browser POST deduplication: radio-presence.js coordinates successful liste
 
 
 Radio telemetry D1: established-schema track-progress POST and current-track/listener-events GETs each execute one SQL statement. The progress upsert atomically checks track identity; lazy repair creates only a specifically missing telemetry table. Snapshot uses those same handlers. See docs/modules/radio.md.
+
+
+Plugin Snapshot D1 read paths: radio-plugin-reads.mjs combines pairing/listener/track lookup and separately revalidates the token and current track inside an atomic SKIP count read. Radio and Discord event feeds repair only missing schema. Snapshot hashes the token once; all existing response sections and legacy routes remain supported. See docs/modules/radio.md for cold-schema and expiry behavior.

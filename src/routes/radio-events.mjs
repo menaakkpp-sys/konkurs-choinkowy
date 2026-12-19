@@ -1,3 +1,9 @@
+import { readWithSchemaRepair } from "../storage/radio-read-schema.mjs";
+const eventTableMissing=/no such table:\s*(?:main\.)?radio_plugin_events\b/i;
+const discordTableMissing=/no such table:\s*(?:main\.)?radio_plugin_discord_events\b/i;
+const ensureEventTable=env=>env.DB.prepare("CREATE TABLE IF NOT EXISTS radio_plugin_events (id INTEGER PRIMARY KEY AUTOINCREMENT, message TEXT NOT NULL, created_at INTEGER NOT NULL)").run();
+const ensureDiscordTable=env=>env.DB.prepare("CREATE TABLE IF NOT EXISTS radio_plugin_discord_events (id INTEGER PRIMARY KEY AUTOINCREMENT, created_at INTEGER NOT NULL)").run();
+
 export async function handleRadioEvents(request,env,url){
     // Discord announcements: preserve the RuneLite notification trigger and also forward
     // supported message data into the shared website noticeboard feed.
@@ -166,20 +172,19 @@ export async function handleRadioEvents(request,env,url){
     // Endpoint nie przyjmuje danych gracza i zwraca wyłącznie gotowe teksty oraz ID zdarzeń.
     if (url.pathname === "/api/radio/plugin/events" && request.method === "GET") {
       try {
-        // Utwórz tabelę również przy pierwszym odpytywaniu przez plugin,
-        // nawet jeśli heartbeat strony nie zdążył jeszcze jej zainicjalizować.
-        await env.DB.prepare("CREATE TABLE IF NOT EXISTS radio_plugin_events (id INTEGER PRIMARY KEY AUTOINCREMENT, message TEXT NOT NULL, created_at INTEGER NOT NULL)").run();
         const rawAfter = Number(url.searchParams.get("after") || 0);
         if (rawAfter === -1) {
-          const latest = await env.DB.prepare("SELECT COALESCE(MAX(id), 0) AS cursor FROM radio_plugin_events").first();
+          const read=()=>env.DB.prepare("SELECT COALESCE(MAX(id), 0) AS cursor FROM radio_plugin_events").first();
+          const latest=await readWithSchemaRepair(read,()=>ensureEventTable(env),eventTableMissing);
           return Response.json({ events: [], cursor: Number(latest?.cursor || 0) }, {
             headers: { "Cache-Control": "no-store", "Access-Control-Allow-Origin": "*" }
           });
         }
         const after = Number.isSafeInteger(rawAfter) && rawAfter >= 0 ? rawAfter : 0;
-        const { results } = await env.DB.prepare(
+        const read=()=>env.DB.prepare(
           "SELECT id, message FROM radio_plugin_events WHERE id > ? ORDER BY id ASC LIMIT 50"
         ).bind(after).all();
+        const {results}=await readWithSchemaRepair(read,()=>ensureEventTable(env),eventTableMissing);
         const events = results || [];
         const cursor = events.length > 0
           ? Number(events[events.length - 1].id)
@@ -195,18 +200,19 @@ export async function handleRadioEvents(request,env,url){
     // Mennica Radio RuneLite: anonymous Discord announcement event stream.
     if (url.pathname === "/api/radio/plugin/discord-events" && request.method === "GET") {
       try {
-        await env.DB.prepare("CREATE TABLE IF NOT EXISTS radio_plugin_discord_events (id INTEGER PRIMARY KEY AUTOINCREMENT, created_at INTEGER NOT NULL)").run();
         const rawAfter = Number(url.searchParams.get("after") || 0);
         if (rawAfter === -1) {
-          const latest = await env.DB.prepare("SELECT COALESCE(MAX(id), 0) AS cursor FROM radio_plugin_discord_events").first();
+          const read=()=>env.DB.prepare("SELECT COALESCE(MAX(id), 0) AS cursor FROM radio_plugin_discord_events").first();
+          const latest=await readWithSchemaRepair(read,()=>ensureDiscordTable(env),discordTableMissing);
           return Response.json({ events: [], cursor: Number(latest?.cursor || 0) }, {
             headers: { "Cache-Control": "no-store", "Access-Control-Allow-Origin": "*" }
           });
         }
         const after = Number.isSafeInteger(rawAfter) && rawAfter >= 0 ? rawAfter : 0;
-        const { results } = await env.DB.prepare(
+        const read=()=>env.DB.prepare(
           "SELECT id FROM radio_plugin_discord_events WHERE id > ? ORDER BY id ASC LIMIT 50"
         ).bind(after).all();
+        const {results}=await readWithSchemaRepair(read,()=>ensureDiscordTable(env),discordTableMissing);
         const events = results || [];
         const cursor = events.length > 0 ? Number(events[events.length - 1].id) : after;
         return Response.json({ events, cursor }, {
@@ -221,3 +227,4 @@ export async function handleRadioEvents(request,env,url){
 
   return null;
 }
+

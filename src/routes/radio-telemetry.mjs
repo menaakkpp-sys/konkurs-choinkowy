@@ -1,5 +1,6 @@
-import { handleRadioPairing } from "./radio-pairing.mjs";
-import { handleRadioSkip } from "./radio-skip.mjs";
+import { pluginPairStatus } from "./radio-pairing.mjs";
+import { pluginSkipStatus } from "./radio-skip.mjs";
+import { sha256 } from "../auth.mjs";
 import { handleRadioEvents } from "./radio-events.mjs";
 import { readWithSchemaRepair } from "../storage/radio-read-schema.mjs";
 
@@ -42,13 +43,16 @@ export async function handleRadioTelemetry(request,env,url){
         const track = includeTrack ? await invoke(handleRadioTelemetry, "/api/radio/plugin/current-track") : null;
         let pairing = null, skip = null;
         if (token) {
-          pairing = await invoke(handleRadioPairing, "/api/radio/plugin/status", { token, nick });
+          const hash=await sha256(token);
+          const pairResponse=await pluginPairStatus(env,hash,nick);
+          pairing={status:pairResponse.status,data:await pairResponse.json()};
           if (pairing.status === 200 && pairing.data.paired && track?.status === 200 && track.data.videoId && track.data.startedAt) {
             // Inactive listeners have no votes to display; avoid duplicate pairing/listener reads.
             if (!pairing.data.active) {
               skip = { status: 200, data: { active: false, votes: 0, listeners: 0, voted: false } };
             } else {
-              skip = await invoke(handleRadioSkip, "/api/radio/plugin/skip-status", { token, videoId: track.data.videoId, startedAt: track.data.startedAt });
+              const skipResponse=await pluginSkipStatus(env,hash,String(track.data.videoId),Number(track.data.startedAt));
+              skip={status:skipResponse.status,data:await skipResponse.json()};
             }
           }
         }
@@ -152,5 +156,6 @@ export async function handleRadioTelemetry(request,env,url){
 
   return null;
 }
+
 
 

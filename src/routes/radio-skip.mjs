@@ -1,4 +1,16 @@
 import { sha256 } from "../auth.mjs";
+import { readPluginVoteContext, matchesPluginTrack } from "../storage/radio-plugin-reads.mjs";
+const pluginHeaders={"Cache-Control":"no-store"};
+export async function pluginSkipStatus(env,tokenHash,videoId,startedAt){
+  if(!/^[A-Za-z0-9_-]{11}$/.test(videoId)||!Number.isFinite(startedAt))return Response.json({error:"Invalid RuneLite skip-status request."},{status:400,headers:pluginHeaders});
+  try{
+    const row=await readPluginVoteContext(env,tokenHash,videoId,startedAt,Date.now()-45000);
+    const empty={active:false,votes:0,listeners:0,voted:false};
+    if(!row||Number(row.active)!==1)return Response.json(empty,{headers:pluginHeaders});
+    if(!matchesPluginTrack(row,videoId,startedAt))return Response.json({...empty,active:true,trackChanged:true},{headers:pluginHeaders});
+    return Response.json({active:true,votes:Number(row.votes||0),listeners:Number(row.listeners||0),voted:Number(row.own_vote||0)>0},{headers:pluginHeaders});
+  }catch(_){return Response.json({error:"Could not read RuneLite SKIP status."},{status:500,headers:pluginHeaders});}
+}
 export async function handleRadioSkip(request,env,url,ensureRadioBanTables){
     // RuneLite reads the authoritative vote state for the paired listener and current track.
     if (url.pathname === "/api/radio/plugin/skip-status" && request.method === "POST") {
@@ -10,29 +22,7 @@ export async function handleRadioSkip(request,env,url,ensureRadioBanTables){
         if (!/^[A-Za-z0-9_-]{40,60}$/.test(token) || !/^[A-Za-z0-9_-]{11}$/.test(videoId) || !Number.isFinite(startedAt)) {
           return Response.json({ error: "Invalid RuneLite skip-status request." }, { status: 400, headers: { "Cache-Control": "no-store" } });
         }
-        const now = Date.now();
-        const tokenHash = await sha256(token);
-        const pairing = await env.DB.prepare("SELECT client_id FROM radio_plugin_pairings WHERE token_hash = ?").bind(tokenHash).first();
-        if (!pairing) return Response.json({ active: false, votes: 0, listeners: 0, voted: false }, { headers: { "Cache-Control": "no-store" } });
-        const clientId = String(pairing.client_id || "");
-        await env.DB.prepare("DELETE FROM radio_listeners WHERE last_seen < ?").bind(now - 45000).run();
-        const listener = await env.DB.prepare("SELECT client_id FROM radio_listeners WHERE client_id = ? AND last_seen >= ?").bind(clientId, now - 45000).first();
-        if (!listener) return Response.json({ active: false, votes: 0, listeners: 0, voted: false }, { headers: { "Cache-Control": "no-store" } });
-        const current = await env.DB.prepare("SELECT video_id, started_at FROM radio_state WHERE id = 1").first();
-        if (!current?.video_id || current.video_id !== videoId || Number(current.started_at) !== startedAt) {
-          return Response.json({ active: true, votes: 0, listeners: 0, voted: false, trackChanged: true }, { headers: { "Cache-Control": "no-store" } });
-        }
-        await env.DB.prepare("CREATE TABLE IF NOT EXISTS radio_skip_votes (client_id TEXT NOT NULL, video_id TEXT NOT NULL, started_at INTEGER NOT NULL, voted_at INTEGER NOT NULL, PRIMARY KEY (client_id, video_id, started_at))").run();
-        await env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_radio_skip_votes_track ON radio_skip_votes(video_id, started_at)").run();
-        const counts = await env.DB.prepare(
-          "SELECT (SELECT COUNT(*) FROM radio_listeners WHERE last_seen >= ?) AS listeners, (SELECT COUNT(*) FROM radio_skip_votes WHERE video_id = ? AND started_at = ?) AS votes, (SELECT COUNT(*) FROM radio_skip_votes WHERE client_id = ? AND video_id = ? AND started_at = ?) AS own_vote"
-        ).bind(now - 45000, videoId, startedAt, clientId, videoId, startedAt).first();
-        return Response.json({
-          active: true,
-          votes: Number(counts?.votes || 0),
-          listeners: Number(counts?.listeners || 0),
-          voted: Number(counts?.own_vote || 0) > 0
-        }, { headers: { "Cache-Control": "no-store" } });
+        return await pluginSkipStatus(env,await sha256(token),videoId,startedAt);
       } catch (err) {
         return Response.json({ error: "Could not read RuneLite SKIP status." }, { status: 500, headers: { "Cache-Control": "no-store" } });
       }
@@ -132,3 +122,4 @@ export async function handleRadioSkip(request,env,url,ensureRadioBanTables){
 
   return null;
 }
+

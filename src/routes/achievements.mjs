@@ -213,7 +213,12 @@ export async function handleAchievements(request,env,url){
         const monthBounds = getWarsawMonthBounds(now);
         let topStart = week.start;
         const affectsGp = (category === "DROP" || category === "RAID_DROP") && valueGp > 0;
-        if (affectsGp) {
+        // A duplicate GP event does not need the pre-insert leaderboard reads.
+        // Keep INSERT OR IGNORE as the authoritative concurrent deduplication.
+        const existingGpEvent = affectsGp ? await env.DB.prepare(
+          "SELECT id FROM clan_achievements WHERE event_key = ?"
+        ).bind(eventKey).first() : null;
+        if (affectsGp && !existingGpEvent) {
           const resetState = await env.DB.prepare("SELECT top_reset_at, all_reset_at FROM clan_weekly_reset_state WHERE id = 1").first();
           topStart = Math.max(week.start, Number(resetState?.top_reset_at || 0), Number(resetState?.all_reset_at || 0));
           const previousTop = await env.DB.prepare(

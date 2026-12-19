@@ -61,9 +61,25 @@ export async function handleRadioQueue(request,env,url,ensureRadioBanTables,fetc
           const clientId=String(url.searchParams.get("clientId") || "");
           if(scope==="private")return await readPrivateRadio(env,request,clientId,ensureRadioBanTables);
           const publicOnly=scope==="public";
-          const state = await env.DB.prepare(
-            "SELECT s.current_queue_id, s.video_id, s.started_at, q.title, q.thumbnail_url, q.requested_by FROM radio_state s LEFT JOIN radio_queue q ON q.id = s.current_queue_id WHERE s.id = 1"
-          ).first();
+          const stateSql = "SELECT s.current_queue_id, s.video_id, s.started_at, q.title, q.thumbnail_url, q.requested_by";
+          const stateFrom = " FROM radio_state s LEFT JOIN radio_queue q ON q.id = s.current_queue_id WHERE s.id = 1";
+          let publicVoteCount = null;
+          let state;
+          if (publicOnly) {
+            try {
+              const row = await env.DB.prepare(stateSql + ", (SELECT COUNT(*) FROM radio_skip_votes v WHERE v.video_id = s.video_id AND v.started_at = s.started_at) AS public_vote_count" + stateFrom).first();
+              if (row) {
+                const {public_vote_count, ...trackState} = row;
+                state = trackState;
+                publicVoteCount = Number(public_vote_count || 0);
+              } else { state = null; publicVoteCount = 0; }
+            } catch (error) {
+              if (!trackVotesMissing.test(String(error?.message || error))) throw error;
+              state = await env.DB.prepare(stateSql + stateFrom).first();
+            }
+          } else {
+            state = await env.DB.prepare(stateSql + stateFrom).first();
+          }
           const personal=publicOnly?{fields:{},headers:noStore}:await readIdentity(env,request,clientId);
           const readQueue = () => {
             const query=env.DB.prepare(
@@ -95,7 +111,7 @@ export async function handleRadioQueue(request,env,url,ensureRadioBanTables,fetc
           }
           let skipVotes = null, ownVote = null;
           try {
-            skipVotes = state?.video_id ? await env.DB.prepare("SELECT COUNT(*) AS count FROM radio_skip_votes WHERE video_id = ? AND started_at = ?").bind(state.video_id, state.started_at).first() : null;
+            skipVotes = publicVoteCount !== null ? {count:publicVoteCount} : state?.video_id ? await env.DB.prepare("SELECT COUNT(*) AS count FROM radio_skip_votes WHERE video_id = ? AND started_at = ?").bind(state.video_id, state.started_at).first() : null;
             ownVote = !publicOnly && state?.video_id && validClientId(clientId) ? await env.DB.prepare("SELECT 1 AS voted FROM radio_skip_votes WHERE client_id = ? AND video_id = ? AND started_at = ?").bind(clientId, state.video_id, state.started_at).first() : null;
           } catch (voteError) {
             if (!/no such table:\s*radio_skip_votes/i.test(String(voteError?.message || voteError))) throw voteError;

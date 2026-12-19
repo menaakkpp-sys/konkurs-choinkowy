@@ -1,6 +1,20 @@
     // Clan achievements: D1 stores permanent event metadata and the latest ten
     // original screenshots as ordered BLOB chunks. Tables are created lazily.
+const initialized = new WeakMap();
 export async function ensureClanAchievementTables(env) {
+  const db = env.DB;
+  let pending = initialized.get(db);
+  if (!pending) {
+    pending = initialize(env);
+    initialized.set(db, pending);
+  }
+  try { await pending; }
+  catch (error) {
+    if (initialized.get(db) === pending) initialized.delete(db);
+    throw error;
+  }
+}
+async function initialize(env) {
       await env.DB.prepare("CREATE TABLE IF NOT EXISTS clan_achievements (id INTEGER PRIMARY KEY AUTOINCREMENT, event_key TEXT NOT NULL UNIQUE, category TEXT NOT NULL, player_name TEXT NOT NULL, item_name TEXT NOT NULL DEFAULT '', value_gp INTEGER NOT NULL DEFAULT 0, source_name TEXT NOT NULL DEFAULT '', raw_message TEXT NOT NULL, source_timestamp INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL, share_token_hash TEXT, share_owner_token_hash TEXT, share_token_used_at INTEGER)").run();
       await env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_clan_achievements_created ON clan_achievements(created_at DESC)").run();
       await env.DB.prepare("CREATE TABLE IF NOT EXISTS clan_drop_photos (id INTEGER PRIMARY KEY AUTOINCREMENT, achievement_id INTEGER NOT NULL UNIQUE, object_key TEXT NOT NULL UNIQUE, created_at INTEGER NOT NULL)").run();

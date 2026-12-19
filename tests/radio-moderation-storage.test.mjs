@@ -38,3 +38,26 @@ test('moderation storage propagates unexpected migration errors',async()=>{
  await assert.rejects(ensureRadioBanTables(env),/database unavailable/);
  assert.equal(statements.length,2);
 });
+
+test('concurrent and repeated initialization shares one successful setup',async()=>{
+ const {env,statements}=fixture();
+ await Promise.all([ensureRadioBanTables(env),ensureRadioBanTables(env)]);
+ await ensureRadioBanTables(env);
+ assert.equal(statements.length,4);
+});
+test('failed initialization is retried',async()=>{
+ let fail=true,calls=0;
+ const env={DB:{prepare(q){calls++;return {all:async()=>({results:[{name:'queue_position'}]}),run:async()=>{if(fail)throw Error('temporary');}}}}};
+ await assert.rejects(ensureRadioBanTables(env),/temporary/);
+ fail=false;
+ await ensureRadioBanTables(env);
+ assert.equal(calls,6);
+});
+test('unauthenticated admin request does not initialize moderation schema',async()=>{
+ const {handleRadioModeration}=await import('../src/routes/radio-moderation.mjs');
+ let calls=0;
+ const url=new URL('https://example.test/api/radio/admin');
+ const response=await handleRadioModeration(new Request(url,{method:'DELETE'}),{},url,async()=>{calls++;});
+ assert.equal(response.status,401);
+ assert.equal(calls,0);
+});

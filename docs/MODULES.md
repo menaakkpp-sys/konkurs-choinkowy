@@ -49,3 +49,6 @@ Radio browser split: see docs/modules/radio.md for GET scope contracts. The dedi
 
 
 Radio browser POST deduplication: radio-presence.js coordinates successful listener heartbeats per existing browser client ID and radio-telemetry.js coordinates successful playing reports per track identity. Both use bounded Web Locks and short localStorage acknowledgements, with legacy per-tab fallbacks. See docs/modules/radio.md for lifecycle and failure details.
+
+
+Radio telemetry D1: established-schema track-progress POST and current-track/listener-events GETs each execute one SQL statement. The progress upsert atomically checks track identity; lazy repair creates only a specifically missing telemetry table. Snapshot uses those same handlers. See docs/modules/radio.md.

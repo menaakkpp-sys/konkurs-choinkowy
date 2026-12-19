@@ -17,7 +17,13 @@ export async function handleRadioListeners(request,env,url){
           await env.DB.prepare("DELETE FROM radio_listeners WHERE client_id = ?").bind(clientId).run();
         }
         await env.DB.prepare("DELETE FROM radio_listeners WHERE last_seen < ?").bind(now - 45000).run();
-        const row = await env.DB.prepare("SELECT COUNT(*) AS count FROM radio_listeners WHERE last_seen >= ?").bind(now - 45000).first();
+        let row;
+        try {
+          row = await env.DB.prepare("SELECT COUNT(*) AS count, (SELECT has_listeners FROM radio_listener_status WHERE id = 1) AS has_listeners FROM radio_listeners WHERE last_seen >= ?").bind(now - 45000).first();
+        } catch (error) {
+          if (!/no such table:\s*(?:main\.)?radio_listener_status\b/i.test(String(error?.message || error))) throw error;
+          row = await env.DB.prepare("SELECT COUNT(*) AS count FROM radio_listeners WHERE last_seen >= ?").bind(now - 45000).first();
+        }
         const count = Number(row?.count || 0);
 
         // Mennica Radio RuneLite: publikuj tylko anonimowe komunikaty o progach liczby słuchaczy.
@@ -80,7 +86,7 @@ export async function handleRadioListeners(request,env,url){
           }
         }
 
-        const previous = await readListenerStatus(env);
+        const previous = row?.has_listeners == null ? await readListenerStatus(env) : {has_listeners:row.has_listeners};
         if (count === 0 && Number(previous?.has_listeners ?? 1) === 1) {
           await env.DB.batch([
             env.DB.prepare("DELETE FROM radio_queue"),

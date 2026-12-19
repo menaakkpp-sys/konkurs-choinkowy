@@ -15,13 +15,13 @@ const OSRS_RADIO_QUEUE = Object.freeze({
    if(isAdmin){
     const grip=document.createElement('button');grip.type='button';grip.className='mennica-radio-queue-grip';grip.textContent='⠿';grip.title='Przeciągnij, aby zmienić kolejność';grip.setAttribute('aria-label','Przenieś '+q.title+' (strzałki góra/dół)');
     const ids=()=>Array.from(list.children,r=>Number(r.dataset.queueId));
-    grip.addEventListener('keydown',e=>{if(!['ArrowUp','ArrowDown'].includes(e.key))return;e.preventDefault();const before=ids(),order=[...before],i=order.indexOf(Number(q.id)),j=i+(e.key==='ArrowUp'?-1:1);if(j<0||j>=order.length)return;[order[i],order[j]]=[order[j],order[i]];reorderSongs(before,order);});
+    grip.addEventListener('keydown',e=>{if(!['ArrowUp','ArrowDown'].includes(e.key))return;e.preventDefault();if(list.dataset.reordering==='true')return;const before=ids(),order=[...before],i=order.indexOf(Number(q.id)),j=i+(e.key==='ArrowUp'?-1:1);if(j<0||j>=order.length)return;[order[i],order[j]]=[order[j],order[i]];reorderSongs(before,order);});
     grip.addEventListener('pointerdown',e=>{
      if(e.button!==0||list.dataset.reordering==='true')return;e.preventDefault();
-     const before=ids();list.dataset.reordering='true';row.classList.add('is-dragging');grip.setPointerCapture(e.pointerId);
+     const before=ids();list.dataset.reordering='true';row.classList.add('is-dragging');list.setPointerCapture(e.pointerId);
      const move=ev=>{if(ev.pointerId!==e.pointerId)return;const rect=list.getBoundingClientRect();if(ev.clientY<rect.top+24)list.scrollTop-=12;else if(ev.clientY>rect.bottom-24)list.scrollTop+=12;const target=document.elementFromPoint(ev.clientX,ev.clientY)?.closest('.mennica-radio-queue-row');if(target&&target!==row&&target.parentElement===list){const b=target.getBoundingClientRect();list.insertBefore(row,ev.clientY<b.top+b.height/2?target:target.nextSibling);}};
-     const finish=ev=>{if(ev.pointerId!==e.pointerId)return;grip.removeEventListener('pointermove',move);grip.removeEventListener('pointerup',finish);grip.removeEventListener('pointercancel',finish);grip.removeEventListener('lostpointercapture',finish);row.classList.remove('is-dragging');delete list.dataset.reordering;const order=ids();if(ev.type==='pointerup'&&before.join()!==order.join())reorderSongs(before,order);else reorderSongs(before,before);};
-     grip.addEventListener('pointermove',move);grip.addEventListener('pointerup',finish);grip.addEventListener('pointercancel',finish);grip.addEventListener('lostpointercapture',finish);
+     const finish=ev=>{if(ev.pointerId!==e.pointerId)return;list.removeEventListener('pointermove',move);list.removeEventListener('pointerup',finish);list.removeEventListener('pointercancel',finish);list.removeEventListener('lostpointercapture',finish);row.classList.remove('is-dragging');delete list.dataset.reordering;const order=ids();if(ev.type==='pointerup'&&before.join()!==order.join())reorderSongs(before,order);else {const rows=new Map(Array.from(list.children,r=>[Number(r.dataset.queueId),r]));for(const id of before)list.append(rows.get(id));reorderSongs(before,before);}};
+     list.addEventListener('pointermove',move);list.addEventListener('pointerup',finish);list.addEventListener('pointercancel',finish);list.addEventListener('lostpointercapture',finish);
     });number.replaceChildren(grip);
     const arrows=document.createElement('div');arrows.className='mennica-radio-queue-arrows';
     for(const delta of [-1,1]){

@@ -11,6 +11,7 @@
  if(dock.dataset.radioInitialized==='true')return;
  dock.dataset.radioInitialized='true';
  let player=null,userEnabled=false,isAdmin=false,isSiteAdmin=false,currentVideo='',currentStarted=0,pendingSeek=null,lastDriftCorrectionAt=0,refreshInFlight=false,clockOffset=0,bestRtt=Infinity,bestRttAt=0,state={state:null,queue:[]};
+ const trackTelemetry=OSRS_RADIO_TELEMETRY.create();
  const powerButton=$('radioPowerBtn'),powerIndicator=$('radioPowerIndicator');
  const listenerCount=$('radioListenerCount'),onlineStatus=$('mennicaRadioOnlineStatus');
  const makeRadioId=()=>crypto.randomUUID?crypto.randomUUID():('mr-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2));
@@ -201,7 +202,20 @@
  }
  window.addEventListener('pagehide',releaseRadioTabPresence);
  window.addEventListener('pageshow',()=>{reportListenerPresence();});
- function setRadioEnabled(enabled){userEnabled=!!enabled;paintRadioPower();reportListenerPresence();if(!player)return;if(!userEnabled){try{player.pauseVideo();}catch(_){}return;}if(!state.state?.video_id)return;try{const loadedId=player.getVideoData&&player.getVideoData().video_id;if(loadedId!==state.state.video_id||currentVideo!==state.state.video_id||currentStarted!==Number(state.state.started_at)){startTrack(state.state);return;}const target=expectedPosition();const current=player.getCurrentTime?player.getCurrentTime():0;if(Number.isFinite(current)&&Math.abs(current-target)>1.5){lastDriftCorrectionAt=Date.now();player.seekTo(target,true);}player.playVideo();}catch(_){startTrack(state.state);}}
+ function allowRadioPauseTelemetry(){
+  if(Number(listenerCount?.textContent||0)>1)return false;
+  try{
+   const tabs=JSON.parse(localStorage.getItem(listenerTabsKey)||'{}');
+   if(Object.entries(tabs).some(([id,at])=>id!==listenerTabId&&Number(at)>=Date.now()-45000))return false;
+  }catch(_){}
+  return true;
+ }
+ function reportTrackProgress(){
+  const t=state.state;
+  if(!t||pendingSeek||currentVideo!==t.video_id||currentStarted!==Number(t.started_at))return;
+  trackTelemetry.report({player,track:t,enabled:userEnabled,allowPause:allowRadioPauseTelemetry,playingState:()=>YT.PlayerState.PLAYING,send:fetch});
+ }
+ function setRadioEnabled(enabled){userEnabled=!!enabled;if(!userEnabled)trackTelemetry.reset();paintRadioPower();reportListenerPresence();if(!player)return;if(!userEnabled){try{player.pauseVideo();}catch(_){}return;}if(!state.state?.video_id)return;try{const loadedId=player.getVideoData&&player.getVideoData().video_id;if(loadedId!==state.state.video_id||currentVideo!==state.state.video_id||currentStarted!==Number(state.state.started_at)){startTrack(state.state);return;}const target=expectedPosition();const current=player.getCurrentTime?player.getCurrentTime():0;if(Number.isFinite(current)&&Math.abs(current-target)>1.5){lastDriftCorrectionAt=Date.now();player.seekTo(target,true);}player.playVideo();}catch(_){startTrack(state.state);}}
  paintRadioPower();
  // Obie skrzynie korzystają z tego samego losowania Workera i wspólnego salda skipów.
  const chestBalance=$('radioChestSkipBalance'),chestHardBalance=$('radioChestHardSkipBalance');
@@ -288,7 +302,7 @@
   }catch(e){console.warn('Radio advance retry:',e.message);}
   finally{advanceInFlight=false;await refresh();}
  }
- window.onYouTubeIframeAPIReady=function(){player=new YT.Player('radioYoutubePlayer',{width:'200',height:'113',videoId:'',playerVars:{playsinline:1,rel:0,controls:0,disablekb:1,fs:0,iv_load_policy:3},events:{onReady:()=>{player.setVolume(Number($('radioVolume').value));if(userEnabled&&state.state?.video_id){const loadedId=player.getVideoData&&player.getVideoData().video_id;if(loadedId!==state.state.video_id)startTrack(state.state);}else{ $('radioYoutubePlayer')?.parentElement?.classList.add('is-empty');try{player.stopVideo();player.clearVideo();}catch(_){}}},onStateChange:e=>{if(e.data===YT.PlayerState.PLAYING){if(pendingSeek&&player&&player.getVideoData&&player.getVideoData().video_id===pendingSeek.videoId){pendingSeek=null;setTimeout(()=>syncPlayback(true),400);}else if(!pendingSeek)setTimeout(()=>syncPlayback(true),400);}if(e.data===YT.PlayerState.ENDED)autoAdvance();},onError:()=>feedback('Nie można odtworzyć tego filmu. Spróbuj innego linku.',true)}});};
+ window.onYouTubeIframeAPIReady=function(){player=new YT.Player('radioYoutubePlayer',{width:'200',height:'113',videoId:'',playerVars:{playsinline:1,rel:0,controls:0,disablekb:1,fs:0,iv_load_policy:3},events:{onReady:()=>{player.setVolume(Number($('radioVolume').value));if(userEnabled&&state.state?.video_id){const loadedId=player.getVideoData&&player.getVideoData().video_id;if(loadedId!==state.state.video_id)startTrack(state.state);}else{ $('radioYoutubePlayer')?.parentElement?.classList.add('is-empty');try{player.stopVideo();player.clearVideo();}catch(_){}}},onStateChange:e=>{if(e.data===YT.PlayerState.PLAYING){if(pendingSeek&&player&&player.getVideoData&&player.getVideoData().video_id===pendingSeek.videoId){pendingSeek=null;setTimeout(()=>syncPlayback(true),400);}else if(!pendingSeek)setTimeout(()=>syncPlayback(true),400);}reportTrackProgress();if(e.data===YT.PlayerState.ENDED)autoAdvance();},onError:()=>feedback('Nie można odtworzyć tego filmu. Spróbuj innego linku.',true)}});};
   $('radioVolume').addEventListener('input',e=>{const volume=Number(e.target.value);$('radioVolumeValue').textContent=volume+'%';if(player)player.setVolume(volume);});
  async function voteQueueSong(queueId){try{const r=await fetch('/api/radio/queue-skip',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({clientId:listenerClientId,queueId})}),d=await readApi(r);feedback(d.removed?'Wszyscy słuchacze zagłosowali — utwór usunięty z kolejki.':'Głos oddany: '+d.votes+'/'+d.listeners);await refresh();}catch(e){feedback(e.message,true);await refresh();}}
  async function useClueSkip(action,queueId){
@@ -310,5 +324,6 @@
  paintRadioPower();reportListenerPresence();$('radioChestOpen').disabled=true;$('radioChestHardOpen').disabled=true;refreshClueBalance().then(()=>refreshAdmin().then(refresh));setInterval(refresh,3000);setInterval(refreshAdmin,10000);setInterval(reportListenerPresence,15000);
  setInterval(()=>{OSRS_RADIO_PROGRESS.paint({player,track:state.state,$,fmt});autoAdvance();},250);
  setInterval(()=>syncPlayback(),2000);
- setInterval(()=>OSRS_RADIO_TELEMETRY.report({player,track:state.state,playingState:()=>YT.PlayerState.PLAYING,send:fetch}),1000);
+ setInterval(reportTrackProgress,1000);
 })();
+

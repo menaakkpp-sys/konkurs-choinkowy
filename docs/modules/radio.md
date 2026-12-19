@@ -32,4 +32,5 @@ radio-track.js renders current track metadata and administrator buttons using sc
 
 radio-progress.js paints elapsed time and progress from an injected player, track, scoped DOM lookup and formatter. The coordinator retains the original 250 ms timer and player lifecycle.
 
-radio-telemetry.js reports matching track progress to RuneLite using injected player, track, playing-state getter and transport. The original one-second interval, endpoint and payload are preserved; the coordinator owns scheduling.
+radio-telemetry.js owns per-tab telemetry throttling: the coordinator samples locally each second and on YouTube state changes, but POSTs a 15-second playing heartbeat plus start/resume/pause and significant seek/duration changes. Idle or disabled tabs do not publish background playback (power-off updates existing listener presence instead); a still-enabled tab may publish one pause only if it previously reported playing and no other active listeners are known from existing presence data. This is a best-effort guard, not global reporter election. Requests do not overlap and transport errors back off to 60 seconds. The endpoint and payload remain unchanged. Current playback instance and pending-seek guards stay in radio.js. Do not remove the plugin’s matching interpolation window; shared cross-tab reporting is not introduced by this change.
+

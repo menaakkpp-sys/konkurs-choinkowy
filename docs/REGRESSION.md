@@ -59,3 +59,7 @@ Baseline: de94f04fdd2f6abd44ab85ee2477858aa2218a04 (optimization/radio-snapshot)
 - Baseline targeted radio tests: 8/8 passed.
 - Post-change command: `node --test tests/radio-{snapshot,telemetry-routes,events,pairing-routes,skip-routes}.test.mjs`: 13/13 passed. Five new tests cover six-section legacy parity, independent cursor initialization and no backlog, status-only reads, inactive/revoked pairing, malformed input, and per-stream failure.
 - Plugin integration and live Cloudflare/RuneLite verification not included in this backend test. No production deployment. Browser/full-suite CI remains a release gate.
+
+
+## 2026-12-19 — radio playback telemetry
+Baseline: 891f081a4ddbe119d0ffe73168e4be7e6f163848 (optimization/radio-snapshot). Local deterministic Node VM simulation of existing browser telemetry: 60 HTTP sends per 60 one-second samples during playback and 60 while paused. After change: 4 sends per 60 playing samples, no repeated sends while paused/disabled, immediate valid track and state changes, bounded retry and no overlapping requests. The seven new client tests and seven snapshot/telemetry route tests pass locally (14/14). Disabled tabs suppress terminal pauses to avoid overwriting shared radio state; a still-enabled pause is sent once if there are no other known active listeners. Heartbeat is per active browser tab; multi-tab and multi-user reporter election is still pending. No production API calls. Existing browser regression and isolated end-to-end playback verification remain release gates.

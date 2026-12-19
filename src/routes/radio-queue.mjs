@@ -95,9 +95,21 @@ export async function handleRadioQueue(request,env,url,ensureRadioBanTables,fetc
           const now = Date.now();
           // Public polling filters expired listeners; heartbeat handles routine physical cleanup.
           if (!publicOnly) await env.DB.prepare("DELETE FROM radio_listeners WHERE last_seen < ?").bind(now - 45000).run();
-          const listeners = await env.DB.prepare("SELECT COUNT(*) AS count FROM radio_listeners WHERE last_seen >= ?").bind(now - 45000).first();
+          let listeners, previous;
+          if (publicOnly) {
+            try {
+              listeners = await env.DB.prepare("SELECT COUNT(*) AS count, (SELECT has_listeners FROM radio_listener_status WHERE id = 1) AS has_listeners FROM radio_listeners WHERE last_seen >= ?").bind(now - 45000).first();
+              previous = listeners?.has_listeners == null ? await readListenerStatus(env) : {has_listeners:listeners.has_listeners};
+            } catch (error) {
+              if (!/no such table:\s*(?:main\.)?radio_listener_status\b/i.test(String(error?.message || error))) throw error;
+              listeners = await env.DB.prepare("SELECT COUNT(*) AS count FROM radio_listeners WHERE last_seen >= ?").bind(now - 45000).first();
+              previous = await readListenerStatus(env);
+            }
+          } else {
+            listeners = await env.DB.prepare("SELECT COUNT(*) AS count FROM radio_listeners WHERE last_seen >= ?").bind(now - 45000).first();
+            previous = await readListenerStatus(env);
+          }
           const listenerCount = Number(listeners?.count || 0);
-          const previous = await readListenerStatus(env);
           if (listenerCount === 0 && Number(previous?.has_listeners ?? 1) === 1) {
             if (publicOnly) await env.DB.prepare("DELETE FROM radio_listeners WHERE last_seen < ?").bind(now - 45000).run();
             await env.DB.batch([

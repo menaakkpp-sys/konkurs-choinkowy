@@ -281,6 +281,7 @@
    $('radioTime').textContent='--:-- / --:--';$('radioProgress').style.width='0%';
   }
  }
+ function radioPollInterval(enabled,snapshot){return enabled||snapshot?.state?.video_id||snapshot?.queue?.length?3000:15000;}
  function radioPollGate(base){let failures=0,next=0,busy=false;return {async run(task,periodic){if(busy||(periodic&&Date.now()<next))return;busy=true;try{await task();failures=0;next=0;}catch(e){next=Date.now()+Math.min(60000,base*2**Math.min(++failures,5));feedback(e.message,true);}finally{busy=false;}}};}
  const radioStateGate=radioPollGate(3000),radioAdminGate=radioPollGate(10000);
  // Public radio snapshots are safe to share; all identity and vote ownership
@@ -426,7 +427,14 @@
   }else{refreshAdmin();refresh();}
  }
  if(!document.hidden)refreshVisibleRadio();
- setInterval(()=>{if(!document.hidden||userEnabled)refresh(true);},3000);
+ // Idle observers need fewer network reads; playback and active queues retain 3s cadence.
+ let lastRadioPollAt=Date.now();
+ setInterval(()=>{
+  if(document.hidden&&!userEnabled)return;
+  const now=Date.now(),interval=radioPollInterval(userEnabled,state);
+  if(now-lastRadioPollAt<interval)return;
+  lastRadioPollAt=now;refresh(true);
+ },3000);
  setInterval(()=>{if(!document.hidden)refreshAdmin(true);},10000);
  setInterval(()=>{if(userEnabled)reportListenerPresence();},15000);
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshVisibleRadio();});

@@ -7,3 +7,12 @@ const block=source.slice(source.indexOf(' function radioPollGate('),source.index
 function fixture(){let now=0,calls=0,fail=true;const ctx={Date:{now:()=>now},feedback(){}};vm.createContext(ctx);vm.runInContext(block,ctx);const gate=ctx.radioPollGate(3000);return {calls:()=>calls,success:()=>fail=false,run:async(t,periodic=true)=>{now=t;await gate.run(async()=>{calls++;if(fail)throw Error('offline');},periodic);}};}
 test('periodic failures back off while manual refresh can recover',async()=>{const f=fixture();for(let t=0;t<60000;t+=3000)await f.run(t);assert.equal(f.calls(),4);f.success();await f.run(60000,false);await f.run(63000);assert.equal(f.calls(),6);});
 test('healthy periodic polling retains cadence',async()=>{const f=fixture();f.success();for(let t=0;t<60000;t+=3000)await f.run(t);assert.equal(f.calls(),20);});
+
+test('idle radio polls every 15 seconds but active playback and queues retain 3 seconds',()=>{
+ const ctx={};vm.createContext(ctx);
+ vm.runInContext(source.slice(source.indexOf(' function radioPollInterval('),source.indexOf(' function radioPollGate(')),ctx);
+ assert.equal(ctx.radioPollInterval(false,{state:null,queue:[]}),15000);
+ assert.equal(ctx.radioPollInterval(true,{state:null,queue:[]}),3000);
+ assert.equal(ctx.radioPollInterval(false,{state:{video_id:'abc'},queue:[]}),3000);
+ assert.equal(ctx.radioPollInterval(false,{state:null,queue:[{id:1}]}),3000);
+});

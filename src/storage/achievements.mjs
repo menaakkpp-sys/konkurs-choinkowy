@@ -17,6 +17,10 @@ export async function ensureClanAchievementTables(env) {
 async function initialize(env) {
       await env.DB.prepare("CREATE TABLE IF NOT EXISTS clan_achievements (id INTEGER PRIMARY KEY AUTOINCREMENT, event_key TEXT NOT NULL UNIQUE, category TEXT NOT NULL, player_name TEXT NOT NULL, item_name TEXT NOT NULL DEFAULT '', value_gp INTEGER NOT NULL DEFAULT 0, source_name TEXT NOT NULL DEFAULT '', raw_message TEXT NOT NULL, source_timestamp INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL, share_token_hash TEXT, share_owner_token_hash TEXT, share_token_used_at INTEGER)").run();
       await env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_clan_achievements_created ON clan_achievements(created_at DESC)").run();
+      await env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_clan_achievements_drop_page ON clan_achievements(created_at DESC, id DESC) WHERE category <> 'COLLECTION_LOG'").run();
+      await env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_clan_achievements_collection_page ON clan_achievements(created_at DESC, id DESC) WHERE category = 'COLLECTION_LOG'").run();
+      await env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_clan_achievements_gp_period ON clan_achievements(created_at, value_gp) WHERE category IN ('DROP', 'RAID_DROP') AND value_gp > 0").run();
+      await env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_clan_achievements_gp_player_period ON clan_achievements(LOWER(REPLACE(player_name, '_', ' ')), created_at) WHERE category IN ('DROP', 'RAID_DROP') AND value_gp > 0").run();
       await env.DB.prepare("CREATE TABLE IF NOT EXISTS clan_drop_photos (id INTEGER PRIMARY KEY AUTOINCREMENT, achievement_id INTEGER NOT NULL UNIQUE, object_key TEXT NOT NULL UNIQUE, created_at INTEGER NOT NULL)").run();
       await env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_clan_drop_photos_created ON clan_drop_photos(created_at DESC)").run();
       await env.DB.prepare("CREATE TABLE IF NOT EXISTS clan_drop_photo_chunks (photo_id INTEGER NOT NULL, chunk_index INTEGER NOT NULL, chunk_data BLOB NOT NULL, PRIMARY KEY (photo_id, chunk_index))").run();

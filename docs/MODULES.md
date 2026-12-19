@@ -33,3 +33,6 @@ Record exact DOM IDs, public globals, event payloads, localStorage keys, endpoin
 
 ## Boss tygodnia
 `#mennicaBoss`, `public/js/boss-week.js`, `public/css/boss-week.css` replace the GE row. `/admin/boss-tygodnia` and `/api/boss-week` are owned by `src/routes/boss-week.mjs`. See docs/BOSS-WEEK.md.
+
+## Radio plugin snapshot (optimization/radio-snapshot)
+`POST /api/radio/plugin/snapshot` aggregates the existing read contracts into a single HTTP request. The JSON body accepts an optional pairing `token` and changed `nick`, boolean `includeTrack` (defaults true), and optional `cursors` object with independent integer cursors `events`, `listenerEvents`, `discordEvents` (-1 initializes to latest; omitted streams are not queried). A status-only client sends `includeTrack:false`. Response version 1 includes `track`, `pairing`, `skip` (each null when not requested/applicable, otherwise {status,data}) and `streams` (requested keys only, each {status,data}). Errors within a stream retain its legacy HTTP status and payload. No cache; pairing token remains in the POST body. Legacy endpoints and mutation authorization are unchanged. Internally the aggregate delegates to existing route handlers without HTTP subrequests; D1 work is not fully unified. Inactive paired listeners avoid the redundant vote query. No deployment implied.

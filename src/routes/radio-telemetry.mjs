@@ -1,30 +1,56 @@
 import { handleRadioPairing } from "./radio-pairing.mjs";
 import { handleRadioSkip } from "./radio-skip.mjs";
+import { handleRadioEvents } from "./radio-events.mjs";
+
+const SNAPSHOT_STREAMS = Object.freeze({
+  events: [handleRadioEvents, "/api/radio/plugin/events"],
+  listenerEvents: [handleRadioTelemetry, "/api/radio/plugin/listener-events"],
+  discordEvents: [handleRadioEvents, "/api/radio/plugin/discord-events"]
+});
 
 export async function handleRadioTelemetry(request,env,url){
     // Aggregate existing read contracts without changing legacy clients.
     if (url.pathname === "/api/radio/plugin/snapshot" && request.method === "POST") {
       const headers = { "Cache-Control": "no-store" };
+      let body;
+      try { body = await request.json(); } catch {
+        return Response.json({ error: "Invalid snapshot request." }, { status: 400, headers });
+      }
+      if (!body || typeof body !== "object" || Array.isArray(body)) return Response.json({ error: "Invalid snapshot request." }, { status: 400, headers });
+      const { token, nick, includeTrack = true, cursors = {} } = body;
+      if (token != null && (typeof token !== "string" || !/^[A-Za-z0-9_-]{40,60}$/.test(token))) return Response.json({ error: "Invalid token." }, { status: 400, headers });
+      if (typeof includeTrack !== "boolean" || !cursors || typeof cursors !== "object" || Array.isArray(cursors)
+        || Object.entries(cursors).some(([key, after]) => !Object.hasOwn(SNAPSHOT_STREAMS, key) || !Number.isSafeInteger(after) || after < -1)) {
+        return Response.json({ error: "Invalid snapshot options." }, { status: 400, headers });
+      }
       try {
-        const body = await request.json();
-        if (!body || typeof body !== "object" || Array.isArray(body)) return Response.json({ error: "Invalid snapshot request." }, { status: 400, headers });
-        const token = body.token;
-        if (token != null && (typeof token !== "string" || !/^[A-Za-z0-9_-]{40,60}$/.test(token))) return Response.json({ error: "Invalid token." }, { status: 400, headers });
-        const invoke = async (handler, path, payload) => {
+        const invoke = async (handler, path, payload, after) => {
           const target = new URL(path, url.origin);
+          if (after !== undefined) target.searchParams.set("after", String(after));
           const req = new Request(target, payload === undefined ? { method: "GET" } : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
           const response = await handler(req, env, target);
           return { status: response.status, data: await response.json() };
         };
-        const track = await invoke(handleRadioTelemetry, "/api/radio/plugin/current-track");
+        // Status-only clients do not need track telemetry or votes. Each feed is opt-in.
+        const track = includeTrack ? await invoke(handleRadioTelemetry, "/api/radio/plugin/current-track") : null;
         let pairing = null, skip = null;
         if (token) {
-          pairing = await invoke(handleRadioPairing, "/api/radio/plugin/status", { token, nick: body.nick });
-          if (pairing.status === 200 && pairing.data.paired && track.status === 200 && track.data.videoId && track.data.startedAt) {
-            skip = await invoke(handleRadioSkip, "/api/radio/plugin/skip-status", { token, videoId: track.data.videoId, startedAt: track.data.startedAt });
+          pairing = await invoke(handleRadioPairing, "/api/radio/plugin/status", { token, nick });
+          if (pairing.status === 200 && pairing.data.paired && track?.status === 200 && track.data.videoId && track.data.startedAt) {
+            // Inactive listeners have no votes to display; avoid duplicate pairing/listener reads.
+            if (!pairing.data.active) {
+              skip = { status: 200, data: { active: false, votes: 0, listeners: 0, voted: false } };
+            } else {
+              skip = await invoke(handleRadioSkip, "/api/radio/plugin/skip-status", { token, videoId: track.data.videoId, startedAt: track.data.startedAt });
+            }
           }
         }
-        return Response.json({ version: 1, track, pairing, skip }, { headers });
+        const streams = {};
+        for (const [name, after] of Object.entries(cursors)) {
+          const [handler, path] = SNAPSHOT_STREAMS[name];
+          streams[name] = await invoke(handler, path, undefined, after);
+        }
+        return Response.json({ version: 1, track, pairing, skip, streams }, { headers });
       } catch {
         return Response.json({ error: "Unable to read radio snapshot." }, { status: 500, headers });
       }
@@ -119,3 +145,4 @@ export async function handleRadioTelemetry(request,env,url){
 
   return null;
 }
+

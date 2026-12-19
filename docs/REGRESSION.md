@@ -52,3 +52,10 @@ Baza: 16c9c4a48953f70fcf071b8590720bfa31cc356c. Kopia zapasowa: backup-before-ve
 - Przed zmianą: 61/64 testów Node. Po zmianie: 66/69. Pięć nowych testów zaliczonych (4 backendowe z rzeczywistym SQL i 1 frontendowy z izolowanymi zdarzeniami DOM), wraz z dotychczasowymi testami chat-routes i radio-pairing-routes: 9/9. Obejmuje publiczny odczyt, serwerowy nick, ciasteczka i ich hash, brak zaufania do ID radia, limity, nieaktywną sesję radia, zmianę nicku, wygaśnięcie, odwołanie, zastąpienie, replay kodu, admin/DJ, komendy, bezpieczne przejście hasło/treść.
 - Trzy identyczne niezaliczone testy bazowe: paired session rejects a stale administrator roster; moderation storage retains three idempotent statements; worker preserves static asset fallback and admin rewrite. Nie naprawiano ich w tej zmianie.
 - Statyczne sprawdzenie i budowanie 3 paczek frontendowych zaliczone. Dodano tests/browser/paired-chat.spec.mjs (izolowany widok faktycznego czatu z rangami i zmianą ról, desktop/mobile); lokalnie nieuruchomiony: brak wykonywalnej binarki Chromium/Firefox i runnera @playwright/test. Pełny wizualny/prawdziwy RuneLite test pozostaje do weryfikacji. Nie publikowano na main ani nie wdrażano ręcznie produkcji.
+
+
+## 2026-12-19 — radio snapshot, six read contracts
+Baseline: de94f04fdd2f6abd44ab85ee2477858aa2218a04 (optimization/radio-snapshot), derived from b8c43c0f59e0a061e0a26f79a202b79fd836fd3e. Tested isolated local copies of the radio route files and their dependencies with Node 24.24.0, using in-memory SQLite (real SQL, synthetic records, no production D1).
+- Baseline targeted radio tests: 8/8 passed.
+- Post-change command: `node --test tests/radio-{snapshot,telemetry-routes,events,pairing-routes,skip-routes}.test.mjs`: 13/13 passed. Five new tests cover six-section legacy parity, independent cursor initialization and no backlog, status-only reads, inactive/revoked pairing, malformed input, and per-stream failure.
+- Plugin integration and live Cloudflare/RuneLite verification not included in this backend test. No production deployment. Browser/full-suite CI remains a release gate.

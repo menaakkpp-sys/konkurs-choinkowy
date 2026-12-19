@@ -49,11 +49,16 @@ test('pointer drag commits changed order',async({page})=>{
 test('cancelled drag reports unchanged order and active drag blocks arrows',async({page})=>{
  await page.evaluate(()=>renderFixture());
  const grip=page.locator('#queue-fixture .mennica-radio-queue-grip').first();
- const a=await grip.boundingBox();
+ const a=await grip.boundingBox(),b=await page.locator('#queue-fixture .mennica-radio-queue-row').last().boundingBox();
  await page.mouse.move(a.x+a.width/2,a.y+a.height/2);await page.mouse.down();
  await page.evaluate(()=>document.querySelector('#queue-fixture .mennica-radio-queue-arrows button:last-child').click());
  expect(await page.evaluate(()=>calls)).toEqual([]);
- await page.evaluate(()=>document.querySelector('#queue-fixture .mennica-radio-queue-grip').dispatchEvent(new PointerEvent('pointercancel',{pointerId:1})));
+ await grip.press('ArrowDown');
+ expect(await page.evaluate(()=>calls)).toEqual([]);
+ await page.mouse.move(b.x+b.width/2,b.y+b.height*0.8,{steps:5});
+ await expect(page.locator('#queue-fixture .mennica-radio-queue-row').first()).toHaveAttribute('data-queue-id','8');
+ await page.evaluate(()=>document.querySelector('#queue-fixture').dispatchEvent(new PointerEvent('pointercancel',{pointerId:1})));
+ await expect(page.locator('#queue-fixture .mennica-radio-queue-row').first()).toHaveAttribute('data-queue-id','7');
  await page.mouse.up();
  expect(await page.evaluate(()=>calls)).toEqual([['reorder',[7,8],[7,8]]]);
 });

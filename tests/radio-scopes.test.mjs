@@ -19,7 +19,7 @@ test('public excludes identity and personal votes even with valid credentials; p
  const {skipVotedByMe,...queue}=legacy.queue[0];
  assert.deepEqual(pub.queue,[queue]);assert.deepEqual(pub.state,legacy.state);
  assert.equal(pub.skipVoteCount,legacy.skipVoteCount);
- assert.equal(f.queries.length,4);assert.ok(!f.queries.some(q=>/^DELETE FROM radio_listeners/.test(q)));assert.equal(f.queries.filter(q=>q.includes('AS public_vote_count')).length,1);assert.ok(!f.queries.some(q=>/clue_skip_balances|radio_plugin_pairings|client_id = \?/.test(q)));
+ assert.equal(f.queries.length,3);assert.ok(!f.queries.some(q=>/^DELETE FROM radio_listeners/.test(q)));assert.equal(f.queries.filter(q=>q.includes('AS public_vote_count')).length,1);assert.ok(!f.queries.some(q=>/clue_skip_balances|radio_plugin_pairings|client_id = \?/.test(q)));
  f.clear();const {data:priv,headers:privateHeaders}=await read(f,'private');
  assert.equal(privateHeaders.get('cache-control'),'no-store');assert.ok(privateHeaders.get('set-cookie'));
  assert.deepEqual(priv,{scope:'private',clueSkipBalance:3,clueStandardSkipBalance:2,clueHardSkipBalance:1,pairedNick:'Player',trackKey:videoId+':'+startedAt,skipVotedByMe:true,queueVotedIds:[2]});
@@ -45,9 +45,17 @@ test('public polling filters expired listeners without routine deletes and clean
  const f=radioReadDb();t.after(f.close);
  f.sqlite.prepare('INSERT INTO radio_listeners (client_id,last_seen) VALUES (?,?)').run('expired-client-1234',Date.now()-60000);
  f.clear();const {data}=await read(f,'public');assert.equal(data.listenerCount,1);
- assert.equal(f.queries.length,4);assert.equal(f.sqlite.prepare('SELECT COUNT(*) AS n FROM radio_listeners').get().n,2);
+ assert.equal(f.queries.length,3);assert.equal(f.sqlite.prepare('SELECT COUNT(*) AS n FROM radio_listeners').get().n,2);
  f.sqlite.prepare('UPDATE radio_listeners SET last_seen=?').run(Date.now()-60000);
  f.clear();const {data:empty}=await read(f,'public');assert.equal(empty.listenerCount,0);assert.equal(empty.state,null);assert.deepEqual(empty.queue,[]);
  assert.equal(f.sqlite.prepare('SELECT COUNT(*) AS n FROM radio_listeners').get().n,0);
  f.clear();await read(f,'public');assert.ok(!f.queries.some(q=>/^DELETE FROM radio_listeners|^DELETE FROM radio_queue$/.test(q)));
+});
+
+test('public listener count repairs missing presence status and then uses three statements',async t=>{
+ const f=radioReadDb();t.after(f.close);
+ f.sqlite.exec('DROP TABLE radio_listener_status');
+ const {data}=await read(f,'public');assert.equal(data.listenerCount,1);
+ f.clear();await read(f,'public');assert.equal(f.queries.length,3);
+ assert.equal(f.queries.filter(q=>q.includes('AS has_listeners')).length,1);
 });

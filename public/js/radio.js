@@ -239,6 +239,7 @@
     chestResult?.classList.remove('is-visible','is-win');if(d.won)chestResult?.classList.add('is-win');
     chestResult?.setAttribute('aria-hidden','false');chestOpen.classList.remove('is-opening');void chestOpen.offsetWidth;chestOpen.classList.add('is-opening');
     void chestResult?.offsetWidth;chestResult?.classList.add('is-visible');
+    await refresh();
    }catch(err){feedback(err.message,true);}
    finally{drawInFlight=false;}
   });
@@ -275,7 +276,93 @@
  }
  function radioPollGate(base){let failures=0,next=0,busy=false;return {async run(task,periodic){if(busy||(periodic&&Date.now()<next))return;busy=true;try{await task();failures=0;next=0;}catch(e){next=Date.now()+Math.min(60000,base*2**Math.min(++failures,5));feedback(e.message,true);}finally{busy=false;}}};}
  const radioStateGate=radioPollGate(3000),radioAdminGate=radioPollGate(10000);
- async function refresh(periodic=false){return radioStateGate.run(async()=>{const t0=Date.now(),r=await fetch('/api/radio?clientId='+encodeURIComponent(listenerClientId),{cache:'no-store',credentials:'same-origin'}),t1=Date.now(),d=await readApi(r);if(Number.isFinite(Number(d.serverNow))){const rtt=t1-t0,off=Number(d.serverNow)-(t0+t1)/2;if(rtt<=bestRtt*1.2||t1-bestRttAt>60000){if(rtt<bestRtt||t1-bestRttAt>60000)bestRtt=rtt;bestRttAt=t1;clockOffset=off;}}applyPairedNick(d.pairedNick);render(d);},periodic);}
+ // Public radio snapshots are safe to share; all identity and vote ownership
+ // stays in this reader instance. The lock exists only during a GET.
+ function createRadioStateReader({clientId,fetcher,decode,now=Date.now,storage,locks,channel,onPublic=()=>{}}){
+  const key='mennica-radio-public:v1',ttl=3000,privateTtl=15000;
+  let shared=!!(storage&&locks?.request&&channel),legacy=false,privateData=null,privateAt=0,privateSignature='',hasRead=false;
+  const trackKey=t=>t?.video_id?t.video_id+':'+Number(t.started_at):null;
+  const scalar=(o,keys)=>Object.fromEntries(keys.map(k=>{
+   const v=o[k];if(v!==null&&typeof v!=='string'&&typeof v!=='number')throw Error('Nieprawidłowy stan radia.');
+   return [k,v];
+  }));
+  function publicOnly(d){
+   if(d?.scope!=='public'||!Array.isArray(d.queue)||d.queue.length>30||!Number.isFinite(d.serverNow)||!Number.isFinite(d.listenerCount)||!Number.isFinite(d.skipVoteCount))throw Error('Nieprawidłowy publiczny stan radia.');
+   return {scope:'public',state:d.state===null?null:scalar(d.state,['current_queue_id','video_id','started_at','title','thumbnail_url','requested_by']),queue:d.queue.map(q=>scalar(q,['id','videoId','title','thumbnailUrl','requestedBy','createdAt','skipVoteCount'])),listenerCount:d.listenerCount,skipVoteCount:d.skipVoteCount,serverNow:d.serverNow};
+  }
+  function validRecord(record){
+   if(!record||!Number.isFinite(record.t0)||!Number.isFinite(record.t1)||record.t1<record.t0||now()-record.t0<0||now()-record.t0>=ttl)return null;
+   try{return {data:publicOnly(record.data),t0:record.t0,t1:record.t1};}catch(_){return null;}
+  }
+  if(channel)channel.onmessage=e=>{if(shared&&!legacy&&validRecord(e.data))onPublic();};
+  function cached(){
+   try{return validRecord(JSON.parse(storage.getItem(key)||'null'));}catch(_){shared=false;return null;}
+  }
+  async function get(url,credentials){
+   const t0=now();
+   const r=await fetcher(url,{cache:'no-store',credentials,signal:AbortSignal.timeout(10000)});
+   const t1=now(),data=await decode(r);
+   return {data,t0,t1};
+  }
+  const client='clientId='+encodeURIComponent(clientId);
+  const old=()=>get('/api/radio?'+client,'same-origin');
+  async function publicRead(force){
+   let entered=false;
+   const load=async()=>{
+    entered=true;
+    const existing=cached();
+    if(!force&&existing)return existing;
+    const response=await get('/api/radio?scope=public','omit');
+    if(response.data?.scope!=='public'){legacy=true;return null;}
+    const record={...response,data:publicOnly(response.data)};
+    // Share only the explicit allowlist, including original RTT timestamps.
+    if(shared){
+     try{storage.setItem(key,JSON.stringify(record));channel.postMessage(record);}
+     catch(_){shared=false;}
+    }
+    return record;
+   };
+   try{return await locks.request(key,{mode:'exclusive',signal:AbortSignal.timeout(12000)},load);}
+   catch(error){if(entered)throw error;shared=false;return null;}
+  }
+  function signature(d){return JSON.stringify([trackKey(d.state),d.skipVoteCount,d.queue.map(q=>[q.id,q.skipVoteCount])]);}
+  async function read({force=false}={}){
+   if(!shared||legacy)return old();
+   const record=await publicRead(force&&hasRead);
+   if(!record)return old();
+   const d=record.data,sig=signature(d);
+   if(!privateData||force||now()-privateAt>=privateTtl||privateSignature!==sig){
+    try{
+     const response=await get('/api/radio?scope=private&'+client,'same-origin'),p=response.data;
+     if(p?.scope!=='private'){legacy=true;return old();}
+     if(!Array.isArray(p.queueVotedIds)||!['clueSkipBalance','clueStandardSkipBalance','clueHardSkipBalance'].every(k=>Number.isFinite(p[k]))||typeof p.skipVotedByMe!=='boolean')throw Error('Nieprawidłowy prywatny stan radia.');
+     // A track may advance between the two independent GETs. Never attach a
+     // vote to a different song; the combined endpoint is the safe fallback.
+     if(p.trackKey!==trackKey(d.state)){privateData=null;return old();}
+     privateData=p;privateAt=now();privateSignature=sig;
+    }catch(_){privateData=null;return old();}
+   }
+   hasRead=true;
+   const p=privateData,voted=new Set(p.queueVotedIds);
+   return {...record,data:{...d,queue:d.queue.map(q=>({...q,skipVotedByMe:Number(voted.has(q.id))})),skipVotedByMe:p.skipVotedByMe,clueSkipBalance:p.clueSkipBalance,clueStandardSkipBalance:p.clueStandardSkipBalance,clueHardSkipBalance:p.clueHardSkipBalance,pairedNick:p.pairedNick}};
+  }
+  return {read};
+ }
+ let radioStorage=null,radioLocks=null,radioChannel=null;
+ try{radioStorage=localStorage;radioLocks=navigator.locks;if(radioStorage&&radioLocks&&typeof BroadcastChannel==='function')radioChannel=new BroadcastChannel('mennica-radio-public:v1');}catch(_){}
+ const radioReads=createRadioStateReader({clientId:listenerClientId,fetcher:(...args)=>fetch(...args),decode:readApi,storage:radioStorage,locks:radioLocks,channel:radioChannel,onPublic:()=>{if(!document.hidden||userEnabled)refresh(true);}});
+ let refreshRequested=false;
+ async function refresh(periodic=false){
+  if(refreshInFlight){if(!periodic)refreshRequested=true;return;}
+  refreshInFlight=true;
+  try{
+   return await radioStateGate.run(async()=>{
+    const {t0,t1,data:d}=await radioReads.read({force:!periodic});
+    if(Number.isFinite(Number(d.serverNow))){const rtt=t1-t0,off=Number(d.serverNow)-(t0+t1)/2;if(rtt<=bestRtt*1.2||t1-bestRttAt>60000){if(rtt<bestRtt||t1-bestRttAt>60000)bestRtt=rtt;bestRttAt=t1;clockOffset=off;}}
+    applyPairedNick(d.pairedNick);render(d);
+   },periodic);
+  }finally{refreshInFlight=false;if(refreshRequested){refreshRequested=false;await refresh();}}
+ }
  let reorderInFlight=false;
  async function reorderSongs(before,order){
   if(reorderInFlight)return;
@@ -340,5 +427,6 @@
  setInterval(()=>syncPlayback(),2000);
  setInterval(reportTrackProgress,1000);
 })();
+
 
 

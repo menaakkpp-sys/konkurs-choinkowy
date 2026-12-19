@@ -210,26 +210,30 @@ export async function handleAchievements(request,env,url){
 
         const now = Date.now();
         const week = getWarsawWeekBounds(now);
-        const resetState = await env.DB.prepare("SELECT top_reset_at, all_reset_at FROM clan_weekly_reset_state WHERE id = 1").first();
-        const topStart = Math.max(week.start, Number(resetState?.top_reset_at || 0), Number(resetState?.all_reset_at || 0));
-        const previousTop = await env.DB.prepare(
-          "SELECT player_name FROM clan_achievements WHERE category IN ('DROP', 'RAID_DROP') AND value_gp > 0 AND created_at >= ? AND created_at < ? ORDER BY value_gp DESC, created_at DESC, id DESC LIMIT 1"
-        ).bind(topStart, week.end).first();
-        if (previousTop) {
-          const previousPlayerKey = String(previousTop.player_name || "").toLowerCase().replace(/_/g, " ").replace(/\s+/g, " ").trim();
-          await env.DB.prepare(
-            "INSERT OR IGNORE INTO clan_weekly_player_entries (player_key, player_name, entry_count, updated_at) VALUES (?, ?, 1, ?)"
-          ).bind(previousPlayerKey, previousTop.player_name, now).run();
-        }
         const monthBounds = getWarsawMonthBounds(now);
-        const previousMonthlyTop = await env.DB.prepare(
-          "SELECT LOWER(REPLACE(player_name, '_', ' ')) AS player_key, MAX(player_name) AS player_name FROM clan_achievements WHERE category IN ('DROP', 'RAID_DROP') AND value_gp > 0 AND created_at >= ? AND created_at < ? GROUP BY LOWER(REPLACE(player_name, '_', ' ')) ORDER BY SUM(value_gp) DESC, player_key ASC LIMIT 1"
-        ).bind(monthBounds.start, monthBounds.end).first();
-        if (previousMonthlyTop) {
-          const previousMonthlyPlayerKey = String(previousMonthlyTop.player_key || "").toLowerCase().replace(/_/g, " ").replace(/\s+/g, " ").trim();
-          await env.DB.prepare(
-            "INSERT OR IGNORE INTO clan_monthly_player_entries (player_key, player_name, entry_count, updated_at) VALUES (?, ?, 1, ?)"
-          ).bind(previousMonthlyPlayerKey, previousMonthlyTop.player_name, now).run();
+        let topStart = week.start;
+        const affectsGp = (category === "DROP" || category === "RAID_DROP") && valueGp > 0;
+        if (affectsGp) {
+          const resetState = await env.DB.prepare("SELECT top_reset_at, all_reset_at FROM clan_weekly_reset_state WHERE id = 1").first();
+          topStart = Math.max(week.start, Number(resetState?.top_reset_at || 0), Number(resetState?.all_reset_at || 0));
+          const previousTop = await env.DB.prepare(
+            "SELECT player_name FROM clan_achievements WHERE category IN ('DROP', 'RAID_DROP') AND value_gp > 0 AND created_at >= ? AND created_at < ? ORDER BY value_gp DESC, created_at DESC, id DESC LIMIT 1"
+          ).bind(topStart, week.end).first();
+          if (previousTop) {
+            const previousPlayerKey = String(previousTop.player_name || "").toLowerCase().replace(/_/g, " ").replace(/\s+/g, " ").trim();
+            await env.DB.prepare(
+              "INSERT OR IGNORE INTO clan_weekly_player_entries (player_key, player_name, entry_count, updated_at) VALUES (?, ?, 1, ?)"
+            ).bind(previousPlayerKey, previousTop.player_name, now).run();
+          }
+          const previousMonthlyTop = await env.DB.prepare(
+            "SELECT LOWER(REPLACE(player_name, '_', ' ')) AS player_key, MAX(player_name) AS player_name FROM clan_achievements WHERE category IN ('DROP', 'RAID_DROP') AND value_gp > 0 AND created_at >= ? AND created_at < ? GROUP BY LOWER(REPLACE(player_name, '_', ' ')) ORDER BY SUM(value_gp) DESC, player_key ASC LIMIT 1"
+          ).bind(monthBounds.start, monthBounds.end).first();
+          if (previousMonthlyTop) {
+            const previousMonthlyPlayerKey = String(previousMonthlyTop.player_key || "").toLowerCase().replace(/_/g, " ").replace(/\s+/g, " ").trim();
+            await env.DB.prepare(
+              "INSERT OR IGNORE INTO clan_monthly_player_entries (player_key, player_name, entry_count, updated_at) VALUES (?, ?, 1, ?)"
+            ).bind(previousMonthlyPlayerKey, previousMonthlyTop.player_name, now).run();
+          }
         }
         const insertResult = await env.DB.prepare(
           "INSERT OR IGNORE INTO clan_achievements (event_key, category, player_name, item_name, value_gp, source_name, raw_message, source_timestamp, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"

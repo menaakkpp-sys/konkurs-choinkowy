@@ -627,15 +627,19 @@
         loading = true;
         refreshButton.disabled = true;
         try {
+            // Pagination only changes the requested data page. Initial and
+            // explicit refreshes still revalidate the UI's admin status.
             const [statusResponse, dataResponse] = await Promise.all([
-                fetch('/api/admin/status', { cache: 'no-store' }),
+                scrollToTop === true ? Promise.resolve(null) : fetch('/api/admin/status', { cache: 'no-store' }),
                 fetch('/api/clan/achievements?dropPage=' + dropPage + '&collectionPage=' + collectionPage, { cache: 'no-store' })
             ]);
-            if (statusResponse.ok) {
-                const status = await statusResponse.json();
-                isAdmin = status.isAdmin === true;
-            } else {
-                isAdmin = false;
+            if (statusResponse !== null) {
+                if (statusResponse.ok) {
+                    const status = await statusResponse.json();
+                    isAdmin = status.isAdmin === true;
+                } else {
+                    isAdmin = false;
+                }
             }
             const data = await dataResponse.json();
             if (!dataResponse.ok) throw new Error(data.error || 'Nie udalo sie pobrac danych.');

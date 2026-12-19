@@ -46,3 +46,6 @@ Radio D1 hot read: `src/storage/radio-read-schema.mjs` centralizes narrowly scop
 
 
 Radio browser split: see docs/modules/radio.md for GET scope contracts. The dedicated reader in radio.js shares only the explicitly projected anonymous public state via localStorage, BroadcastChannel and Web Locks. Private wallet, paired nick and individual vote data remain per tab; the old combined URL is supported unchanged. No production deployment.
+
+
+Radio browser POST deduplication: radio-presence.js coordinates successful listener heartbeats per existing browser client ID and radio-telemetry.js coordinates successful playing reports per track identity. Both use bounded Web Locks and short localStorage acknowledgements, with legacy per-tab fallbacks. See docs/modules/radio.md for lifecycle and failure details.

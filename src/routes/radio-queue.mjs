@@ -92,12 +92,14 @@ export async function handleRadioQueue(request,env,url,ensureRadioBanTables,fetc
             state,queue,listenerCount,skipVoteCount,serverNow,
             ...(publicOnly?{scope:"public"}:{skipVotedByMe:!!ownVote,...personal.fields})
           });
-          await env.DB.prepare("DELETE FROM radio_listeners WHERE last_seen < ?").bind(Date.now() - 45000).run();
           const now = Date.now();
+          // Public polling filters expired listeners; heartbeat handles routine physical cleanup.
+          if (!publicOnly) await env.DB.prepare("DELETE FROM radio_listeners WHERE last_seen < ?").bind(now - 45000).run();
           const listeners = await env.DB.prepare("SELECT COUNT(*) AS count FROM radio_listeners WHERE last_seen >= ?").bind(now - 45000).first();
           const listenerCount = Number(listeners?.count || 0);
           const previous = await readListenerStatus(env);
           if (listenerCount === 0 && Number(previous?.has_listeners ?? 1) === 1) {
+            if (publicOnly) await env.DB.prepare("DELETE FROM radio_listeners WHERE last_seen < ?").bind(now - 45000).run();
             await env.DB.batch([
               env.DB.prepare("DELETE FROM radio_queue"),
               env.DB.prepare("UPDATE radio_state SET current_queue_id = NULL, video_id = NULL, started_at = NULL, updated_at = ? WHERE id = 1").bind(now)

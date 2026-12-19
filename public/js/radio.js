@@ -282,6 +282,7 @@
   }
  }
  function radioPollInterval(enabled,snapshot){return enabled||snapshot?.state?.video_id||snapshot?.queue?.length?3000:15000;}
+ function radioAdminPollInterval(dj,admin){return dj||admin?10000:60000;}
  function radioPollGate(base){let failures=0,next=0,busy=false;return {async run(task,periodic){if(busy||(periodic&&Date.now()<next))return;busy=true;try{await task();failures=0;next=0;}catch(e){next=Date.now()+Math.min(60000,base*2**Math.min(++failures,5));feedback(e.message,true);}finally{busy=false;}}};}
  const radioStateGate=radioPollGate(3000),radioAdminGate=radioPollGate(10000);
  // Public radio snapshots are safe to share; all identity and vote ownership
@@ -435,7 +436,13 @@
   if(now-lastRadioPollAt<interval)return;
   lastRadioPollAt=now;refresh(true);
  },3000);
- setInterval(()=>{if(!document.hidden)refreshAdmin(true);},10000);
+ let lastAdminPollAt=Date.now();
+ setInterval(()=>{
+  if(document.hidden)return;
+  const now=Date.now();
+  if(now-lastAdminPollAt<radioAdminPollInterval(isAdmin,isSiteAdmin))return;
+  lastAdminPollAt=now;refreshAdmin(true);
+ },10000);
  setInterval(()=>{if(userEnabled)reportListenerPresence();},15000);
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshVisibleRadio();});
  setInterval(()=>{OSRS_RADIO_PROGRESS.paint({player,track:state.state,$,fmt});autoAdvance();},250);

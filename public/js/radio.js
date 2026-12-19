@@ -201,7 +201,7 @@
   }catch(_){}
  }
  window.addEventListener('pagehide',releaseRadioTabPresence);
- window.addEventListener('pageshow',()=>{reportListenerPresence();});
+ window.addEventListener('pageshow',()=>{if(!document.hidden||userEnabled)reportListenerPresence();});
  function allowRadioPauseTelemetry(){
   if(Number(listenerCount?.textContent||0)>1)return false;
   try{
@@ -321,9 +321,22 @@
  async function refreshAdmin(){try{const r=await fetch('/api/admin/status',{cache:'no-store',credentials:'same-origin'}),d=await readApi(r);const wasDJ=isAdmin;isAdmin=!!d.isDJ;isSiteAdmin=!!d.isAdmin;const setup=$('radioDjPasswordAdmin');if(setup)setup.hidden=!isSiteAdmin;const bansLink=$('radioBansLink');if(bansLink)bansLink.hidden=!isAdmin;if(window.OSRS_AUTH_CHAT&&typeof window.OSRS_AUTH_CHAT.setDJChatAccess==='function')window.OSRS_AUTH_CHAT.setDJChatAccess(isAdmin&&!isSiteAdmin);if(wasDJ!==isAdmin)render(state);}catch(e){feedback(e.message,true);}}
  OSRS_RADIO_AUTH.bindPasswordForm({$,readApi,feedback,refreshAdmin});
  window.addEventListener('resize',layoutDancers,{passive:true});
- paintRadioPower();reportListenerPresence();$('radioChestOpen').disabled=true;$('radioChestHardOpen').disabled=true;refreshClueBalance().then(()=>refreshAdmin().then(refresh));setInterval(refresh,3000);setInterval(refreshAdmin,10000);setInterval(reportListenerPresence,15000);
+ paintRadioPower();$('radioChestOpen').disabled=true;$('radioChestHardOpen').disabled=true;
+ let initialRadioRead=false;
+ function refreshVisibleRadio(){
+  if(!initialRadioRead){
+   initialRadioRead=true;reportListenerPresence();
+   refreshClueBalance().then(()=>refreshAdmin().then(refresh));
+  }else{refreshAdmin();refresh();}
+ }
+ if(!document.hidden)refreshVisibleRadio();
+ setInterval(()=>{if(!document.hidden||userEnabled)refresh();},3000);
+ setInterval(()=>{if(!document.hidden)refreshAdmin();},10000);
+ setInterval(()=>{if(userEnabled)reportListenerPresence();},15000);
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshVisibleRadio();});
  setInterval(()=>{OSRS_RADIO_PROGRESS.paint({player,track:state.state,$,fmt});autoAdvance();},250);
  setInterval(()=>syncPlayback(),2000);
  setInterval(reportTrackProgress,1000);
 })();
+
 

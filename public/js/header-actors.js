@@ -52,17 +52,29 @@
     };
     speakNext();
   }
-  async function loadAnnouncements() {
+  let loading = false;
+  async function loadAnnouncements(force = false) {
+    if (document.hidden || loading) return;
+    loading = true;
     try {
-      const response = await fetch('/api/header-announcements', { credentials: 'same-origin', cache: 'no-store' });
-      if (!response.ok) return;
-      const result = await response.json(), next = result.announcements || {};
+      let result;
+      if(window.OSRS_PUBLIC_READS) result=await window.OSRS_PUBLIC_READS.get('/api/header-announcements',{force});
+      else {
+        const response = await fetch('/api/header-announcements', { credentials: 'same-origin', cache: 'no-store' });
+        if (!response.ok) return;
+        result=await response.json();
+      }
+      const next = result.announcements || {};
       const normalized = { left: normalize(next.left), dragon: normalize(next.dragon), rune: normalize(next.rune) };
       const version = JSON.stringify(normalized);
       if (version === state.version) return;
       state.version = version; state.announcements = normalized; startSequence();
     } catch (_) { /* Keep last successfully loaded announcements during brief network failures. */ }
+    finally { loading=false; }
   }
   loadAnnouncements();
   window.setInterval(loadAnnouncements, 12000);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)loadAnnouncements();});
+  window.addEventListener('mennica-header-announcements-updated',()=>loadAnnouncements(true));
 })();
+

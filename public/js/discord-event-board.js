@@ -247,18 +247,22 @@
             list.replaceChildren(box);
         }
         async function loadEvents(manual) {
-            if (loading) return;
+            if (loading || (!manual && document.hidden)) return;
             loading = true;
             refreshButton.disabled = true;
             if (!hasLoaded) list.setAttribute('aria-busy', 'true');
             if (manual) refreshButton.textContent = 'ODŚWIEŻANIE...';
             try {
-                const response = await fetch(API_URL, {
-                    method: 'GET', cache: 'no-store',
-                    headers: { 'Accept': 'application/json' }
-                });
-                if (!response.ok) throw new Error('HTTP ' + response.status);
-                const payload = await response.json();
+                let payload;
+                if(window.OSRS_PUBLIC_READS) payload=await window.OSRS_PUBLIC_READS.get(API_URL,{force:manual});
+                else {
+                    const response = await fetch(API_URL, {
+                        method: 'GET', cache: 'no-store',
+                        headers: { 'Accept': 'application/json' }
+                    });
+                    if (!response.ok) throw new Error('HTTP ' + response.status);
+                    payload=await response.json();
+                }
                 if (!payload || !Array.isArray(payload.events)) throw new Error('Nieprawidlowy format odpowiedzi');
                 const events = payload.events;
                 list.replaceChildren();
@@ -292,3 +296,4 @@
         start();
     }
 })();
+

@@ -60,6 +60,7 @@
     let lastError;
     for (const url of urls) {
       try {
+        if(url==="/api/wom/activity"&&window.OSRS_PUBLIC_READS)return (await window.OSRS_PUBLIC_READS.get(url)).slice(0,5);
         const response = await fetch(url, {
           method: "GET",
           headers: { "Accept": "application/json" },
@@ -78,7 +79,7 @@
 
   let loading = false;
   async function load() {
-    if (loading) return;
+    if (loading || document.hidden) return;
     loading = true;
     try {
       render(await getActivity());
@@ -91,4 +92,6 @@
 
   load();
   window.setInterval(load, 60000);
+  document.addEventListener("visibilitychange",()=>{if(!document.hidden)load();});
 })();
+
